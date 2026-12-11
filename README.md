@@ -23,7 +23,6 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 
 ---
 
-
 ## Características Principales
 
 - **Prisma Studio Completo**: explora, filtra y edita datos de PostgreSQL sin salir de la misma aplicación.
@@ -38,8 +37,31 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 
 ## Arquitectura y Flujo
 
-```text
-[schema.prisma + DATABASE_URL] ──> [Hono BFF (/studio & /api/erd)] ──> [React 19 + Prisma Studio UI + React Flow]
+```mermaid
+flowchart LR
+  subgraph Inputs["Entradas"]
+    Schema["schema.prisma"]
+    DB[("PostgreSQL<br/>DATABASE_URL")]
+  end
+
+  subgraph Backend["CLI y Servidor (Hono)"]
+    CLI["CLI<br/>src/cli.ts"]
+    Parser["Schema Parser<br/>@prisma/get-dmmf"]
+    Hono["Hono Server<br/>/studio y /api/erd"]
+  end
+
+  subgraph Frontend["Frontend (React 19 + Vite)"]
+    Studio["Datos<br/>Prisma Studio UI"]
+    ERD["Diagramas ERD<br/>React Flow + Dagre"]
+  end
+
+  Schema --> CLI
+  DB --> CLI
+  CLI --> Hono
+  Schema --> Parser
+  Parser --> Hono
+  Hono -->|"/studio (BFF)"| Studio
+  Hono -->|"/api/erd (JSON)"| ERD
 ```
 
 - **CLI (`src/cli.ts`)**: parsea argumentos (`--schema`, `--url`, `--port`, `--no-open`), carga `.env` y levanta el servidor local.
@@ -47,7 +69,6 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 - **Frontend (`src/web/`)**: interfaz React 19 con pestañas para cambiar entre **Datos (Studio)** y **Diagramas ERD** con layout automático vía `@dagrejs/dagre`.
 
 ---
-
 
 ## Requisitos e Instalación Local
 
@@ -100,7 +121,6 @@ pnpm start -- --schema ./prisma/schema.prisma --port 5556
 ```
 
 ---
-
 
 ## Uso en Cualquier Proyecto
 
