@@ -1,36 +1,69 @@
-# prisma-studio-erd
+<div align="center">
+  <img src="docs/logo.png" alt="Prisma Studio ERD Logo" width="220" />
+  <h1>Prisma Studio ERD</h1>
+  <p><b>Wrapper de Prisma Studio para PostgreSQL con Diagramas ERD Interactivos y Filtrables por Tablas</b></p>
 
-Wrapper de **Prisma Studio** (`@prisma/studio-core`) para **PostgreSQL** y **Prisma 7** que añade una pestaña interactiva de **Diagramas ERD por selección de tablas**.
-
-## Características
-
-- **Prisma Studio completo**: explora y edita datos de PostgreSQL sin salir de la misma app.
-- **Diagramas ERD filtrables**: elige exactamente qué tablas incluir en cada diagrama.
-- **Expansión `+1 salto`**: agrega automáticamente todas las tablas conectadas por llave foránea (entrantes y salientes).
-- **Diagramas guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) en tu navegador.
-- **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra solo columnas clave (`PK`/`FK`/`UQ`).
-- **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el `datasource` (conexión tomada de `DATABASE_URL` o `--url`), incluyendo relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
-- **Exportación a Mermaid**: copia o descarga cualquier subgrafo como archivo `.mmd`.
-
----
-
-## Requisitos
-
-- **Node.js** `>= 20.0.0`
-- **pnpm**
-- Instancia de **PostgreSQL** accesible
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-v20%2B-blue?style=flat-square&logo=node.js" alt="Node.js" />
+    <img src="https://img.shields.io/badge/pnpm-v10%2B-orange?style=flat-square&logo=pnpm" alt="pnpm" />
+    <img src="https://img.shields.io/badge/Prisma-v7-2D3748?style=flat-square&logo=prisma" alt="Prisma 7" />
+    <img src="https://img.shields.io/badge/PostgreSQL-Supported-316192?style=flat-square&logo=postgresql" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/React-v19-61DAFB?style=flat-square&logo=react" alt="React 19" />
+    <img src="https://img.shields.io/badge/Hono-BFF-E36002?style=flat-square&logo=hono" alt="Hono" />
+    <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript" alt="TypeScript" />
+  </p>
+</div>
 
 ---
 
-## Instalación y desarrollo local
+**Prisma Studio ERD** es una herramienta CLI y web desarrollada en **Node.js (TypeScript) + Hono** con un **Frontend en React 19 + Vite + React Flow**, que extiende **Prisma Studio** (`@prisma/studio-core`) para **PostgreSQL y Prisma 7**, añadiendo una pestaña interactiva de **Diagramas Entidad-Relación (ERD)** filtrables por tablas.
 
-```bash
-pnpm install
-cp .env.example .env
-# Edita .env con tu DATABASE_URL de PostgreSQL
+Ideal para proyectos grandes donde visualizar todo el esquema completo resulta abrumador: selecciona únicamente las tablas de un módulo, expándelas con un clic y guarda múltiples vistas de diagrama.
+
+---
+
+## ✨ Características Principales
+
+- 🗄️ **Prisma Studio Completo**: explora, filtra y edita datos de PostgreSQL sin salir de la misma aplicación.
+- 🧩 **Diagramas ERD Filtrables**: elige exactamente qué tablas incluir en cada diagrama desde el selector lateral.
+- 🕸️ **Expansión `+1 salto`**: agrega automáticamente todas las tablas conectadas por llave foránea (entrantes y salientes).
+- 💾 **Diagramas Guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) directamente en tu navegador.
+- 📐 **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra únicamente columnas clave (`PK` / `FK` / `UQ`).
+- ⚡ **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el bloque `datasource` (conexión tomada de `DATABASE_URL` o `--url`), soportando relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
+- 📋 **Exportación a Mermaid**: copia o descarga cualquier subgrafo filtrado como archivo `.mmd`.
+
+---
+
+## 🏛️ Arquitectura y Flujo
+
+```text
+[schema.prisma + DATABASE_URL] ──> [Hono BFF (/studio & /api/erd)] ──> [React 19 + Prisma Studio UI + React Flow]
 ```
 
-### Variables de entorno (`.env`)
+- **CLI (`src/cli.ts`)**: parsea argumentos (`--schema`, `--url`, `--port`, `--no-open`), carga `.env` y levanta el servidor local.
+- **Backend (`src/server/`)**: servidor Hono que expone el BFF de Prisma Studio en `/studio` y el parser del esquema (`@prisma/get-dmmf`) en `/api/erd`.
+- **Frontend (`src/web/`)**: interfaz React 19 con pestañas para cambiar entre **Datos (Studio)** y **Diagramas ERD** con layout automático vía `@dagrejs/dagre`.
+
+---
+
+## ⚙️ Requisitos e Instalación Local
+
+### 1. Prerrequisitos
+
+- **Node.js** `>= 20.0.0`
+- **pnpm** `v10+`
+- Instancia de **PostgreSQL** accesible
+
+### 2. Instalación y Variables de Entorno
+
+```bash
+# 1. Instalar dependencias
+pnpm install
+
+# 2. Copiar configuración de variables de entorno (.env)
+cp .env.example .env
+# (Edita .env con tu DATABASE_URL de PostgreSQL)
+```
 
 | Variable             | Descripción                     | Valor por defecto        |
 | -------------------- | ------------------------------- | ------------------------ |
@@ -38,23 +71,51 @@ cp .env.example .env
 | `PRISMA_SCHEMA_PATH` | Ruta al archivo `schema.prisma` | `./prisma/schema.prisma` |
 | `PORT`               | Puerto local del servidor       | `5556`                   |
 
+---
+
+## 🚀 Uso en Desarrollo y Producción
+
 ### Modo desarrollo (hot-reload)
+
+Inicia simultáneamente el servidor Hono y el frontend Vite con **un único comando**:
 
 ```bash
 pnpm dev
 ```
 
-- Frontend Vite: `http://localhost:5173`
-- Backend Hono (`/studio` y `/api/erd`): `http://localhost:5556`
+- **Frontend Vite**: `http://localhost:5173`
+- **Backend Hono** (`/studio` y `/api/erd`): `http://localhost:5556`
 
 ### Compilar y ejecutar como CLI
 
 ```bash
+# Compila el servidor (tsc) en dist/server/ y el frontend (vite) en dist/web/
 pnpm build
+
+# Ejecuta el CLI compilado apuntando a tu schema
 pnpm start -- --schema ./prisma/schema.prisma --port 5556
 ```
 
-### Scripts disponibles
+---
+
+## 💻 Uso en Cualquier Proyecto
+
+```bash
+pnpm dlx prisma-studio-erd
+```
+
+Opciones disponibles del CLI:
+
+| Opción             | Descripción                              | Valor por defecto          |
+| ------------------ | ---------------------------------------- | -------------------------- |
+| `--schema <ruta>`  | Ruta al archivo `schema.prisma`          | `./prisma/schema.prisma`   |
+| `--url <postgres>` | Cadena de conexión a PostgreSQL          | `process.env.DATABASE_URL` |
+| `--port <numero>`  | Puerto local del servidor                | `5556`                     |
+| `--no-open`        | Evita abrir el navegador automáticamente | `false`                    |
+
+---
+
+## 🛠️ Scripts y Calidad de Código
 
 | Script              | Descripción                                                     |
 | ------------------- | --------------------------------------------------------------- |
@@ -67,31 +128,11 @@ pnpm start -- --schema ./prisma/schema.prisma --port 5556
 | `pnpm format`       | Formatea el proyecto con Prettier                               |
 | `pnpm format:check` | Verifica que todos los archivos cumplan con el formato Prettier |
 
-> El proyecto incluye configuración en `.vscode/` para formatear con Prettier y ordenar imports con ESLint automáticamente al guardar.
+> El proyecto incluye configuración en `.vscode/` para formatear con **Prettier** y ordenar imports con **ESLint** (`simple-import-sort`) automáticamente al guardar.
 
 ---
 
-## Uso en cualquier proyecto
+## 👤 Autor y Licencia
 
-```bash
-pnpm dlx prisma-studio-erd
-```
-
-Opciones disponibles:
-
-| Opción             | Descripción                              | Valor por defecto          |
-| ------------------ | ---------------------------------------- | -------------------------- |
-| `--schema <ruta>`  | Ruta al archivo `schema.prisma`          | `./prisma/schema.prisma`   |
-| `--url <postgres>` | Cadena de conexión a PostgreSQL          | `process.env.DATABASE_URL` |
-| `--port <numero>`  | Puerto local del servidor                | `5556`                     |
-| `--no-open`        | Evita abrir el navegador automáticamente | `false`                    |
-
----
-
-## Autor
-
-**Cristian Salazar** — [caxvalencia@gmail.com](mailto:caxvalencia@gmail.com)
-
-## Licencia
-
-[MIT](./LICENSE)
+- **Autor**: **Cristian Salazar** — [caxvalencia@gmail.com](mailto:caxvalencia@gmail.com)
+- **Licencia**: [MIT](./LICENSE)
