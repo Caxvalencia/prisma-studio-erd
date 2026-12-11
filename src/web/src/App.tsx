@@ -2,12 +2,20 @@ import { createStudioBFFClient } from '@prisma/studio-core/data/bff';
 import { createPostgresAdapter } from '@prisma/studio-core/data/postgres-core';
 import { Studio } from '@prisma/studio-core/ui';
 import { Database, Network } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { ErdView } from './components/ErdView';
 
+const TAB_KEY = 'prisma-studio-erd:active-tab:v1';
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<'studio' | 'erd'>('studio');
+  const [activeTab, setActiveTab] = useState<'studio' | 'erd'>(() =>
+    localStorage.getItem(TAB_KEY) === 'erd' ? 'erd' : 'studio',
+  );
+
+  useEffect(() => {
+    localStorage.setItem(TAB_KEY, activeTab);
+  }, [activeTab]);
 
   // Memoizar adapter para evitar recargar Prisma Studio al cambiar de pestaña
   const adapter = useMemo(() => {

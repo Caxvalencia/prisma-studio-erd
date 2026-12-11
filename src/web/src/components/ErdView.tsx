@@ -48,12 +48,54 @@ const nodeTypes = {
 };
 
 const STORAGE_KEY = 'prisma-studio-erd:saved-diagrams:v1';
+const VIEW_STATE_KEY = 'prisma-studio-erd:view-state:v1';
+
+interface ViewState {
+  selectedTables: string[];
+  direction: 'LR' | 'TB';
+  keysOnly: boolean;
+  activeDiagramId: string | null;
+}
+
+function loadViewState(): Partial<ViewState> | null {
+  try {
+    const raw = localStorage.getItem(VIEW_STATE_KEY);
+
+    if (!raw) {
+      return null;
+    }
+
+    const p = JSON.parse(raw) as Partial<ViewState>;
+
+    return {
+      selectedTables: Array.isArray(p.selectedTables) ? p.selectedTables : undefined,
+      direction: p.direction === 'TB' ? 'TB' : 'LR',
+      keysOnly: p.keysOnly === true,
+      activeDiagramId: typeof p.activeDiagramId === 'string' ? p.activeDiagramId : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistViewState(state: ViewState) {
+  try {
+    localStorage.setItem(VIEW_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // almacenamiento no disponible
+  }
+}
 
 function loadSavedDiagrams(): SavedDiagram[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+
+    if (!raw) {
+      return [];
+    }
+
     const parsed = JSON.parse(raw);
+
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -85,17 +127,28 @@ interface ErdCanvasProps {
 function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   const { fitView } = useReactFlow();
 
+  const [initialView] = useState(() => loadViewState());
   const [selectedTables, setSelectedTables] = useState<Set<string>>(() => {
+    const validIds = new Set(graph.nodes.map((n) => n.id));
+
+    if (initialView?.selectedTables) {
+      return new Set(initialView.selectedTables.filter((id) => validIds.has(id)));
+    }
+
     // Por defecto selecciona hasta las primeras 6 tablas para dar una vista limpia inicial
     return new Set(graph.nodes.slice(0, 6).map((n) => n.id));
   });
   const [searchTerm, setSearchTerm] = useState('');
-  const [direction, setDirection] = useState<'LR' | 'TB'>('LR');
-  const [keysOnly, setKeysOnly] = useState(false);
+  const [direction, setDirection] = useState<'LR' | 'TB'>(initialView?.direction ?? 'LR');
+  const [keysOnly, setKeysOnly] = useState(initialView?.keysOnly ?? false);
 
   // Diagramas guardados por el usuario
   const [savedDiagrams, setSavedDiagrams] = useState<SavedDiagram[]>(() => loadSavedDiagrams());
-  const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
+
+  const [activeDiagramId, setActiveDiagramId] = useState<string | null>(
+    initialView?.activeDiagramId ?? null,
+  );
+
   const [newDiagramName, setNewDiagramName] = useState('');
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SavedDiagram | null>(null);
@@ -104,6 +157,16 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<TableFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  // Persistir la vista actual para sobrevivir a recargas
+  useEffect(() => {
+    persistViewState({
+      selectedTables: [...selectedTables],
+      direction,
+      keysOnly,
+      activeDiagramId,
+    });
+  }, [selectedTables, direction, keysOnly, activeDiagramId]);
 
   // Persistir diagramas guardados ante cualquier cambio (crear, eliminar, deshacer, importar)
   useEffect(() => {
