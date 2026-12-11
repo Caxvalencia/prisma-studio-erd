@@ -15,6 +15,8 @@ import {
   Check,
   Copy,
   Download,
+  FileDown,
+  FileImage,
   FolderPlus,
   GitFork,
   KeyRound,
@@ -23,17 +25,22 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ErdGraph, SavedDiagram } from '../../../shared/erd-types';
 import { applyDagreLayout, type TableFlowNode } from '../lib/dagre-layout';
+import { parseDiagramsFile, serializeDiagrams } from '../lib/diagram-io';
+import { downloadTextFile, slugify } from '../lib/download';
 import {
   countRelationsForModel,
   expandOneHop,
   exportSubgraphToMermaid,
   filterSubgraph,
 } from '../lib/graph-filter';
+import { exportDiagramToSvg } from '../lib/svg-export';
+import { ConfirmDialog } from './ConfirmDialog';
 import { TableNode } from './TableNode';
 
 const nodeTypes = {
@@ -61,6 +68,14 @@ function persistSavedDiagrams(diagrams: SavedDiagram[]) {
   }
 }
 
+const TOAST_DURATION_MS = 8000;
+
+interface Toast {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface ErdCanvasProps {
   graph: ErdGraph;
   onReloadSchema: () => void;
@@ -83,9 +98,26 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
   const [newDiagramName, setNewDiagramName] = useState('');
   const [copiedMermaid, setCopiedMermaid] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<SavedDiagram | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<TableFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  // Persistir diagramas guardados ante cualquier cambio (crear, eliminar, deshacer, importar)
+  useEffect(() => {
+    persistSavedDiagrams(savedDiagrams);
+  }, [savedDiagrams]);
+
+  // Ocultar automáticamente el aviso (toast) tras unos segundos
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = setTimeout(() => setToast(null), TOAST_DURATION_MS);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // Sincronizar selección si cambia el esquema (eliminar tablas que ya no existan)
   useEffect(() => {
@@ -199,7 +231,6 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       : [diagram, ...savedDiagrams];
 
     setSavedDiagrams(next);
-    persistSavedDiagrams(next);
     setActiveDiagramId(diagram.id);
     setNewDiagramName('');
   };
@@ -213,31 +244,133 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     setNewDiagramName(diagram.name);
   };
 
-  const handleDeleteDiagram = (id: string) => {
-    const next = savedDiagrams.filter((d) => d.id !== id);
-    setSavedDiagrams(next);
-    persistSavedDiagrams(next);
-    if (activeDiagramId === id) {
+  const restoreDiagram = (diagram: SavedDiagram, index: number) => {
+    setSavedDiagrams((prev) => {
+      if (prev.some((d) => d.id === diagram.id)) {
+        return prev;
+      }
+
+      const next = [...prev];
+      next.splice(Math.min(index, next.length), 0, diagram);
+
+      return next;
+    });
+    setToast({ message: `Diagrama "${diagram.name}" restaurado` });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    const diagram = pendingDelete;
+    const index = savedDiagrams.findIndex((d) => d.id === diagram.id);
+
+    setSavedDiagrams((prev) => prev.filter((d) => d.id !== diagram.id));
+
+    if (activeDiagramId === diagram.id) {
       setActiveDiagramId(null);
+    }
+
+    setPendingDelete(null);
+    setToast({
+      message: `Diagrama "${diagram.name}" eliminado`,
+      actionLabel: 'Deshacer',
+      onAction: () => restoreDiagram(diagram, index),
+    });
+  };
+
+  const handleExportDiagrams = () => {
+    if (savedDiagrams.length === 0) {
+      return;
+    }
+
+    downloadTextFile(
+      'prisma-studio-erd-diagramas.json',
+      serializeDiagrams(savedDiagrams),
+      'application/json;charset=utf-8',
+    );
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const validIds = new Set(graph.nodes.map((n) => n.id));
+
+      const result = parseDiagramsFile(
+        text,
+        validIds,
+        savedDiagrams.map((d) => d.name),
+      );
+
+      if (result.diagrams.length === 0) {
+        setToast({
+          message:
+            'No se importó ningún diagrama: ninguna de sus tablas existe en el esquema actual.',
+        });
+
+        return;
+      }
+
+      const importedIds = new Set(result.diagrams.map((d) => d.id));
+      setSavedDiagrams((prev) => [...result.diagrams, ...prev]);
+
+      const notes: string[] = [];
+
+      if (result.skipped > 0) {
+        notes.push(`${result.skipped} omitido(s)`);
+      }
+
+      if (result.missingTables > 0) {
+        notes.push(`${result.missingTables} tabla(s) inexistente(s)`);
+      }
+
+      const count = result.diagrams.length;
+
+      setToast({
+        message: `${count} diagrama(s) importado(s)${notes.length ? ` (${notes.join(', ')})` : ''}`,
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          setSavedDiagrams((prev) => prev.filter((d) => !importedIds.has(d.id)));
+          setToast({ message: 'Importación revertida' });
+        },
+      });
+    } catch (err) {
+      setToast({
+        message: `No se pudo importar: ${err instanceof Error ? err.message : String(err)}`,
+      });
     }
   };
 
   const handleCopyMermaid = async () => {
     const mermaid = exportSubgraphToMermaid(subgraph.nodes, subgraph.edges, keysOnly);
+
     await navigator.clipboard.writeText(mermaid);
+
     setCopiedMermaid(true);
     setTimeout(() => setCopiedMermaid(false), 1800);
   };
 
+  const activeDiagramName = savedDiagrams.find((d) => d.id === activeDiagramId)?.name;
+  const exportBaseName = `erd-${slugify(activeDiagramName ?? 'prisma', 'prisma')}`;
+
   const handleDownloadMermaid = () => {
     const mermaid = exportSubgraphToMermaid(subgraph.nodes, subgraph.edges, keysOnly);
-    const blob = new Blob([mermaid], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `erd-${activeDiagramId ? 'diagram' : 'prisma'}.mmd`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(`${exportBaseName}.mmd`, mermaid, 'text/plain;charset=utf-8');
+  };
+
+  const handleDownloadSvg = () => {
+    const svg = exportDiagramToSvg(nodes, edges);
+
+    if (!svg) {
+      return;
+    }
+
+    downloadTextFile(`${exportBaseName}.svg`, svg, 'image/svg+xml;charset=utf-8');
   };
 
   return (
@@ -247,7 +380,31 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         <div className="erd-sidebar-section">
           <div className="erd-section-header">
             <span className="erd-section-title">Mis diagramas</span>
-            <span className="erd-pill">{savedDiagrams.length}</span>
+            <div className="erd-mini-actions">
+              <button
+                className="erd-icon-btn erd-icon-btn-neutral"
+                onClick={() => importInputRef.current?.click()}
+                title="Importar diagramas desde un archivo .json"
+              >
+                <Upload size={13} />
+              </button>
+              <button
+                className="erd-icon-btn erd-icon-btn-neutral"
+                onClick={handleExportDiagrams}
+                disabled={savedDiagrams.length === 0}
+                title="Exportar todos los diagramas guardados a .json"
+              >
+                <FileDown size={13} />
+              </button>
+              <span className="erd-pill">{savedDiagrams.length}</span>
+            </div>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={handleImportFile}
+            />
           </div>
 
           <div className="erd-save-row">
@@ -284,7 +441,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
                   </button>
                   <button
                     className="erd-icon-btn"
-                    onClick={() => handleDeleteDiagram(d.id)}
+                    onClick={() => setPendingDelete(d)}
                     title="Eliminar diagrama"
                   >
                     <Trash2 size={13} />
@@ -405,6 +562,16 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
           <button
             className="erd-btn"
+            onClick={handleDownloadSvg}
+            disabled={subgraph.nodes.length === 0}
+            title="Descargar diagrama como imagen vectorial .svg"
+          >
+            <FileImage size={14} />
+            <span>SVG</span>
+          </button>
+
+          <button
+            className="erd-btn"
             onClick={onReloadSchema}
             disabled={isReloading}
             title="Volver a leer schema.prisma"
@@ -439,6 +606,34 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
           </ReactFlow>
         )}
       </div>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Eliminar diagrama"
+          message={`¿Seguro que quieres eliminar "${pendingDelete.name}"? Podrás deshacer la acción durante unos segundos.`}
+          confirmLabel="Eliminar"
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+
+      {toast && (
+        <div className="erd-toast" role="status">
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button className="erd-toast-action" onClick={toast.onAction}>
+              {toast.actionLabel}
+            </button>
+          )}
+          <button
+            className="erd-toast-close"
+            onClick={() => setToast(null)}
+            aria-label="Cerrar aviso"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

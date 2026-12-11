@@ -32,6 +32,9 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 - **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra únicamente columnas clave (`PK` / `FK` / `UQ`).
 - **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el bloque `datasource` (conexión tomada de `DATABASE_URL` o `--url`), soportando relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
 - **Exportación a Mermaid**: copia o descarga cualquier subgrafo filtrado como archivo `.mmd`.
+- **Exportación a SVG**: descarga el diagrama actual como imagen vectorial `.svg`.
+- **Importar / Exportar diagramas guardados**: respalda o comparte todas tus vistas en un archivo `.json`; al importar se omiten tablas inexistentes en el esquema actual y se evitan nombres duplicados.
+- **Confirmaciones y deshacer**: diálogo de confirmación al eliminar diagramas y opción _Deshacer_ en los avisos (eliminar / importar).
 
 ---
 

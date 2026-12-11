@@ -595,3 +595,117 @@ body,
     transform: rotate(360deg);
   }
 }
+
+/* Acciones neutras de la cabecera (importar / exportar) */
+.erd-mini-actions {
+  align-items: center;
+}
+
+.erd-icon-btn-neutral:hover:not(:disabled) {
+  color: var(--erd-primary);
+  background: var(--erd-primary-soft);
+}
+
+.erd-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Botón destructivo */
+.erd-btn-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.erd-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* Diálogo de confirmación */
+.erd-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.erd-modal {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--erd-surface);
+  border: 1px solid var(--erd-border);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+
+.erd-modal-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--erd-text);
+}
+
+.erd-modal-message {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--erd-muted);
+}
+
+.erd-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Aviso temporal con acción (deshacer) */
+.erd-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.3);
+}
+
+.erd-toast-action {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.erd-toast-action:hover {
+  text-decoration: underline;
+}
+
+.erd-toast-close {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  color: #94a3b8;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.erd-toast-close:hover {
+  color: #f8fafc;
+}

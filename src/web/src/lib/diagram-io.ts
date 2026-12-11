@@ -1,0 +1,120 @@
+import type { SavedDiagram } from '../../../shared/erd-types';
+
+export const DIAGRAMS_FILE_FORMAT = 'prisma-studio-erd/diagrams';
+export const DIAGRAMS_FILE_VERSION = 1;
+
+export interface DiagramsFile {
+  format: typeof DIAGRAMS_FILE_FORMAT;
+  version: number;
+  exportedAt: string;
+  diagrams: SavedDiagram[];
+}
+
+export interface ImportResult {
+  diagrams: SavedDiagram[];
+  /** Diagramas descartados por no ser válidos o no tener ninguna tabla existente en el esquema actual. */
+  skipped: number;
+  /** Tablas referenciadas en el archivo que no existen en el esquema actual. */
+  missingTables: number;
+}
+
+export function serializeDiagrams(diagrams: SavedDiagram[]): string {
+  const file: DiagramsFile = {
+    format: DIAGRAMS_FILE_FORMAT,
+    version: DIAGRAMS_FILE_VERSION,
+    exportedAt: new Date().toISOString(),
+    diagrams,
+  };
+
+  return JSON.stringify(file, null, 2);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function extractRawDiagrams(parsed: unknown): unknown[] {
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+
+  if (isRecord(parsed)) {
+    if (Array.isArray(parsed.diagrams)) {
+      return parsed.diagrams;
+    }
+
+    if (typeof parsed.name === 'string' && Array.isArray(parsed.tables)) {
+      return [parsed];
+    }
+  }
+
+  throw new Error('El archivo no tiene el formato de diagramas de Prisma Studio ERD.');
+}
+
+function uniqueName(name: string, usedNames: Set<string>): string {
+  if (!usedNames.has(name)) {
+    return name;
+  }
+
+  let candidate = `${name} (importado)`;
+  let counter = 2;
+
+  while (usedNames.has(candidate)) {
+    candidate = `${name} (importado ${counter++})`;
+  }
+
+  return candidate;
+}
+
+export function parseDiagramsFile(
+  text: string,
+  validTableIds: Set<string>,
+  existingNames: string[],
+): ImportResult {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('El archivo no es un JSON válido.');
+  }
+
+  const rawDiagrams = extractRawDiagrams(parsed);
+  const usedNames = new Set(existingNames);
+  const diagrams: SavedDiagram[] = [];
+  let skipped = 0;
+  let missingTables = 0;
+
+  for (const raw of rawDiagrams) {
+    if (!isRecord(raw) || typeof raw.name !== 'string' || !Array.isArray(raw.tables)) {
+      skipped++;
+
+      continue;
+    }
+
+    const name = raw.name.trim();
+    const requestedTables = raw.tables.filter((t): t is string => typeof t === 'string');
+    const tables = [...new Set(requestedTables.filter((t) => validTableIds.has(t)))];
+    missingTables += new Set(requestedTables).size - tables.length;
+
+    if (!name || tables.length === 0) {
+      skipped++;
+
+      continue;
+    }
+
+    const finalName = uniqueName(name, usedNames);
+    usedNames.add(finalName);
+
+    diagrams.push({
+      id: crypto.randomUUID(),
+      name: finalName,
+      tables,
+      direction: raw.direction === 'TB' ? 'TB' : 'LR',
+      keysOnly: raw.keysOnly === true,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  return { diagrams, skipped, missingTables };
+}

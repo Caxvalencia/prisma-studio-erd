@@ -10,9 +10,9 @@ export interface TableNodeData extends Record<string, unknown> {
 
 export type TableFlowNode = Node<TableNodeData, 'table'>;
 
-const NODE_WIDTH = 260;
-const HEADER_HEIGHT = 42;
-const ROW_HEIGHT = 28;
+export const NODE_WIDTH = 260;
+export const HEADER_HEIGHT = 42;
+export const ROW_HEIGHT = 28;
 const FOOTER_PADDING = 14;
 
 export function estimateNodeHeight(model: ErdNode, keysOnly: boolean): number {
