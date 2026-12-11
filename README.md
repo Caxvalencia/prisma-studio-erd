@@ -4,13 +4,14 @@
   <p><b>Wrapper de Prisma Studio para PostgreSQL con Diagramas ERD Interactivos y Filtrables por Tablas</b></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Node.js-v20%2B-blue?style=flat-square&logo=node.js" alt="Node.js" />
-    <img src="https://img.shields.io/badge/pnpm-v10%2B-orange?style=flat-square&logo=pnpm" alt="pnpm" />
-    <img src="https://img.shields.io/badge/Prisma-v7-2D3748?style=flat-square&logo=prisma" alt="Prisma 7" />
-    <img src="https://img.shields.io/badge/PostgreSQL-Supported-316192?style=flat-square&logo=postgresql" alt="PostgreSQL" />
-    <img src="https://img.shields.io/badge/React-v19-61DAFB?style=flat-square&logo=react" alt="React 19" />
-    <img src="https://img.shields.io/badge/Hono-BFF-E36002?style=flat-square&logo=hono" alt="Hono" />
-    <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript" alt="TypeScript" />
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-v20%2B-blue?style=flat-square&logo=node.js" alt="Node.js" /></a>
+    <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-v10%2B-orange?style=flat-square&logo=pnpm" alt="pnpm" /></a>
+    <a href="https://www.prisma.io/"><img src="https://img.shields.io/badge/Prisma-v7-2D3748?style=flat-square&logo=prisma" alt="Prisma 7" /></a>
+    <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-Supported-316192?style=flat-square&logo=postgresql" alt="PostgreSQL" /></a>
+    <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-v19-61DAFB?style=flat-square&logo=react" alt="React 19" /></a>
+    <a href="https://hono.dev/"><img src="https://img.shields.io/badge/Hono-BFF-E36002?style=flat-square&logo=hono" alt="Hono" /></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript" alt="TypeScript" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-black?style=flat-square" alt="License MIT" /></a>
   </p>
 </div>
 
@@ -22,19 +23,20 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 
 ---
 
-## ✨ Características Principales
 
-- 🗄️ **Prisma Studio Completo**: explora, filtra y edita datos de PostgreSQL sin salir de la misma aplicación.
-- 🧩 **Diagramas ERD Filtrables**: elige exactamente qué tablas incluir en cada diagrama desde el selector lateral.
-- 🕸️ **Expansión `+1 salto`**: agrega automáticamente todas las tablas conectadas por llave foránea (entrantes y salientes).
-- 💾 **Diagramas Guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) directamente en tu navegador.
-- 📐 **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra únicamente columnas clave (`PK` / `FK` / `UQ`).
-- ⚡ **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el bloque `datasource` (conexión tomada de `DATABASE_URL` o `--url`), soportando relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
-- 📋 **Exportación a Mermaid**: copia o descarga cualquier subgrafo filtrado como archivo `.mmd`.
+## Características Principales
+
+- **Prisma Studio Completo**: explora, filtra y edita datos de PostgreSQL sin salir de la misma aplicación.
+- **Diagramas ERD Filtrables**: elige exactamente qué tablas incluir en cada diagrama desde el selector lateral.
+- **Expansión `+1 salto`**: agrega automáticamente todas las tablas conectadas por llave foránea (entrantes y salientes).
+- **Diagramas Guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) directamente en tu navegador.
+- **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra únicamente columnas clave (`PK` / `FK` / `UQ`).
+- **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el bloque `datasource` (conexión tomada de `DATABASE_URL` o `--url`), soportando relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
+- **Exportación a Mermaid**: copia o descarga cualquier subgrafo filtrado como archivo `.mmd`.
 
 ---
 
-## 🏛️ Arquitectura y Flujo
+## Arquitectura y Flujo
 
 ```text
 [schema.prisma + DATABASE_URL] ──> [Hono BFF (/studio & /api/erd)] ──> [React 19 + Prisma Studio UI + React Flow]
@@ -46,7 +48,8 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 
 ---
 
-## ⚙️ Requisitos e Instalación Local
+
+## Requisitos e Instalación Local
 
 ### 1. Prerrequisitos
 
@@ -73,7 +76,7 @@ cp .env.example .env
 
 ---
 
-## 🚀 Uso en Desarrollo y Producción
+## Uso en Desarrollo y Producción
 
 ### Modo desarrollo (hot-reload)
 
@@ -98,7 +101,8 @@ pnpm start -- --schema ./prisma/schema.prisma --port 5556
 
 ---
 
-## 💻 Uso en Cualquier Proyecto
+
+## Uso en Cualquier Proyecto
 
 ```bash
 pnpm dlx prisma-studio-erd
@@ -115,7 +119,7 @@ Opciones disponibles del CLI:
 
 ---
 
-## 🛠️ Scripts y Calidad de Código
+## Scripts y Calidad de Código
 
 | Script              | Descripción                                                     |
 | ------------------- | --------------------------------------------------------------- |
@@ -132,7 +136,7 @@ Opciones disponibles del CLI:
 
 ---
 
-## 👤 Autor y Licencia
+## Autor y Licencia
 
 - **Autor**: **Cristian Salazar** — [caxvalencia@gmail.com](mailto:caxvalencia@gmail.com)
 - **Licencia**: [MIT](./LICENSE)
