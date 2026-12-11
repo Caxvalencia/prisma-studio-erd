@@ -1,0 +1,44 @@
+// Esquema de ejemplo para probar prisma-studio-erd en local (formato Prisma 7)
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  managerId String?
+  manager   User?    @relation("UserHierarchy", fields: [managerId], references: [id])
+  reports   User[]   @relation("UserHierarchy")
+  posts     Post[]
+  profile   Profile?
+  createdAt DateTime @default(now())
+}
+
+model Profile {
+  id     String  @id @default(cuid())
+  bio    String?
+  userId String  @unique
+  user   User    @relation(fields: [userId], references: [id])
+}
+
+model Post {
+  id         String     @id @default(cuid())
+  title      String
+  published  Boolean    @default(false)
+  authorId   String
+  author     User       @relation(fields: [authorId], references: [id])
+  categories Category[]
+  createdAt  DateTime   @default(now())
+}
+
+model Category {
+  id    String @id @default(cuid())
+  name  String @unique
+  posts Post[]
+}

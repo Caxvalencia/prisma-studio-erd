@@ -1,0 +1,494 @@
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  type Edge,
+  MarkerType,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+} from '@xyflow/react';
+import {
+  Check,
+  Copy,
+  Download,
+  FolderPlus,
+  GitFork,
+  KeyRound,
+  LayoutGrid,
+  Network,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import type { ErdGraph, SavedDiagram } from '../../../shared/erd-types';
+import { applyDagreLayout, type TableFlowNode } from '../lib/dagre-layout';
+import {
+  countRelationsForModel,
+  expandOneHop,
+  exportSubgraphToMermaid,
+  filterSubgraph,
+} from '../lib/graph-filter';
+import { TableNode } from './TableNode';
+
+const nodeTypes = {
+  table: TableNode,
+};
+
+const STORAGE_KEY = 'prisma-studio-erd:saved-diagrams:v1';
+
+function loadSavedDiagrams(): SavedDiagram[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedDiagrams(diagrams: SavedDiagram[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(diagrams));
+  } catch {
+    // Ignorar errores de cuota de almacenamiento
+  }
+}
+
+interface ErdCanvasProps {
+  graph: ErdGraph;
+  onReloadSchema: () => void;
+  isReloading: boolean;
+}
+
+function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
+  const { fitView } = useReactFlow();
+
+  const [selectedTables, setSelectedTables] = useState<Set<string>>(() => {
+    // Por defecto selecciona hasta las primeras 6 tablas para dar una vista limpia inicial
+    return new Set(graph.nodes.slice(0, 6).map((n) => n.id));
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [direction, setDirection] = useState<'LR' | 'TB'>('LR');
+  const [keysOnly, setKeysOnly] = useState(false);
+
+  // Diagramas guardados por el usuario
+  const [savedDiagrams, setSavedDiagrams] = useState<SavedDiagram[]>(() => loadSavedDiagrams());
+  const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
+  const [newDiagramName, setNewDiagramName] = useState('');
+  const [copiedMermaid, setCopiedMermaid] = useState(false);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<TableFlowNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+
+  // Sincronizar selección si cambia el esquema (eliminar tablas que ya no existan)
+  useEffect(() => {
+    const validIds = new Set(graph.nodes.map((n) => n.id));
+    setSelectedTables((prev) => {
+      const next = new Set([...prev].filter((id) => validIds.has(id)));
+      return next;
+    });
+  }, [graph]);
+
+  const subgraph = useMemo(() => filterSubgraph(graph, selectedTables), [graph, selectedTables]);
+
+  const runLayout = useCallback(
+    (dir: 'LR' | 'TB', onlyKeys: boolean) => {
+      const flowNodes: TableFlowNode[] = subgraph.nodes.map((model) => ({
+        id: model.id,
+        type: 'table',
+        position: { x: 0, y: 0 },
+        data: { model, keysOnly: onlyKeys },
+      }));
+
+      const flowEdges: Edge[] = subgraph.edges.map((edge) => {
+        const fieldLabel = edge.fromFields.length > 0 ? edge.fromFields.join(', ') : '';
+        const label = fieldLabel ? `${edge.cardinality} (${fieldLabel})` : edge.cardinality;
+
+        return {
+          id: edge.id,
+          source: edge.from,
+          target: edge.to,
+          type: edge.isSelfRelation ? 'default' : 'smoothstep',
+          animated: edge.isImplicitManyToMany,
+          label,
+          labelStyle: { fontSize: 11, fontWeight: 600, fill: '#334155' },
+          labelBgStyle: { fill: '#f8fafc', fillOpacity: 0.92 },
+          labelBgPadding: [6, 3],
+          labelBgBorderRadius: 4,
+          style: {
+            stroke: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
+            strokeWidth: 1.75,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 16,
+            height: 16,
+            color: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
+          },
+        };
+      });
+
+      const layouted = applyDagreLayout(flowNodes, flowEdges, dir);
+      setNodes(layouted.nodes);
+      setEdges(layouted.edges);
+
+      requestAnimationFrame(() => {
+        fitView({ padding: 0.18, duration: 250 });
+      });
+    },
+    [subgraph, setNodes, setEdges, fitView],
+  );
+
+  useEffect(() => {
+    runLayout(direction, keysOnly);
+  }, [runLayout, direction, keysOnly]);
+
+  const filteredModels = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return graph.nodes;
+    return graph.nodes.filter(
+      (n) =>
+        n.name.toLowerCase().includes(q) || n.columns.some((c) => c.name.toLowerCase().includes(q)),
+    );
+  }, [graph.nodes, searchTerm]);
+
+  const toggleTable = (id: string) => {
+    setSelectedTables((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    setSelectedTables(new Set(graph.nodes.map((n) => n.id)));
+  };
+
+  const handleClearSelection = () => {
+    setSelectedTables(new Set());
+    setActiveDiagramId(null);
+  };
+
+  const handleExpandOneHop = () => {
+    setSelectedTables((prev) => expandOneHop(graph.edges, prev));
+  };
+
+  const handleSaveDiagram = () => {
+    const name = newDiagramName.trim();
+    if (!name || selectedTables.size === 0) return;
+
+    const diagram: SavedDiagram = {
+      id: activeDiagramId ?? crypto.randomUUID(),
+      name,
+      tables: [...selectedTables],
+      direction,
+      keysOnly,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const next = activeDiagramId
+      ? savedDiagrams.map((d) => (d.id === activeDiagramId ? diagram : d))
+      : [diagram, ...savedDiagrams];
+
+    setSavedDiagrams(next);
+    persistSavedDiagrams(next);
+    setActiveDiagramId(diagram.id);
+    setNewDiagramName('');
+  };
+
+  const handleLoadDiagram = (diagram: SavedDiagram) => {
+    const validIds = new Set(graph.nodes.map((n) => n.id));
+    setSelectedTables(new Set(diagram.tables.filter((t) => validIds.has(t))));
+    setDirection(diagram.direction);
+    setKeysOnly(diagram.keysOnly);
+    setActiveDiagramId(diagram.id);
+    setNewDiagramName(diagram.name);
+  };
+
+  const handleDeleteDiagram = (id: string) => {
+    const next = savedDiagrams.filter((d) => d.id !== id);
+    setSavedDiagrams(next);
+    persistSavedDiagrams(next);
+    if (activeDiagramId === id) {
+      setActiveDiagramId(null);
+    }
+  };
+
+  const handleCopyMermaid = async () => {
+    const mermaid = exportSubgraphToMermaid(subgraph.nodes, subgraph.edges, keysOnly);
+    await navigator.clipboard.writeText(mermaid);
+    setCopiedMermaid(true);
+    setTimeout(() => setCopiedMermaid(false), 1800);
+  };
+
+  const handleDownloadMermaid = () => {
+    const mermaid = exportSubgraphToMermaid(subgraph.nodes, subgraph.edges, keysOnly);
+    const blob = new Blob([mermaid], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `erd-${activeDiagramId ? 'diagram' : 'prisma'}.mmd`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="erd-layout">
+      {/* Sidebar izquierdo */}
+      <aside className="erd-sidebar">
+        <div className="erd-sidebar-section">
+          <div className="erd-section-header">
+            <span className="erd-section-title">Mis diagramas</span>
+            <span className="erd-pill">{savedDiagrams.length}</span>
+          </div>
+
+          <div className="erd-save-row">
+            <input
+              type="text"
+              className="erd-input"
+              placeholder="Nombre del diagrama..."
+              value={newDiagramName}
+              onChange={(e) => setNewDiagramName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveDiagram();
+              }}
+            />
+            <button
+              className="erd-btn erd-btn-primary"
+              onClick={handleSaveDiagram}
+              disabled={!newDiagramName.trim() || selectedTables.size === 0}
+              title="Guardar selección actual como diagrama"
+            >
+              <FolderPlus size={14} />
+            </button>
+          </div>
+
+          {savedDiagrams.length > 0 && (
+            <ul className="erd-diagram-list">
+              {savedDiagrams.map((d) => (
+                <li
+                  key={d.id}
+                  className={`erd-diagram-item ${activeDiagramId === d.id ? 'is-active' : ''}`}
+                >
+                  <button className="erd-diagram-load" onClick={() => handleLoadDiagram(d)}>
+                    <span className="erd-diagram-name">{d.name}</span>
+                    <span className="erd-diagram-meta">{d.tables.length} tablas</span>
+                  </button>
+                  <button
+                    className="erd-icon-btn"
+                    onClick={() => handleDeleteDiagram(d.id)}
+                    title="Eliminar diagrama"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="erd-sidebar-section erd-models-section">
+          <div className="erd-section-header">
+            <span className="erd-section-title">
+              Tablas ({selectedTables.size}/{graph.nodes.length})
+            </span>
+            <div className="erd-mini-actions">
+              <button className="erd-link-btn" onClick={handleSelectAll}>
+                Todas
+              </button>
+              <button className="erd-link-btn" onClick={handleClearSelection}>
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <div className="erd-search-box">
+            <Search size={14} className="erd-search-icon" />
+            <input
+              type="text"
+              className="erd-input erd-search-input"
+              placeholder="Buscar tabla o columna..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          <button
+            className="erd-btn erd-btn-accent erd-hop-btn"
+            onClick={handleExpandOneHop}
+            disabled={selectedTables.size === 0}
+            title="Añade todas las tablas conectadas por FK a las ya seleccionadas"
+          >
+            <GitFork size={14} />
+            <span>+1 salto (añadir vecinas)</span>
+          </button>
+
+          <div className="erd-model-list">
+            {filteredModels.map((model) => {
+              const checked = selectedTables.has(model.id);
+              const relCount = countRelationsForModel(graph.edges, model.id);
+              return (
+                <label key={model.id} className={`erd-model-item ${checked ? 'is-checked' : ''}`}>
+                  <input type="checkbox" checked={checked} onChange={() => toggleTable(model.id)} />
+                  <span className="erd-model-name" title={model.name}>
+                    {model.name}
+                  </span>
+                  <span className="erd-model-meta" title={`${relCount} relaciones`}>
+                    {relCount} rel
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      </aside>
+
+      {/* Canvas React Flow */}
+      <div className="erd-canvas-wrapper">
+        <div className="erd-toolbar">
+          <button
+            className="erd-btn"
+            onClick={() => setDirection((d) => (d === 'LR' ? 'TB' : 'LR'))}
+            title="Cambiar dirección del layout"
+          >
+            <LayoutGrid size={14} />
+            <span>{direction === 'LR' ? 'Horizontal (LR)' : 'Vertical (TB)'}</span>
+          </button>
+
+          <button
+            className={`erd-btn ${keysOnly ? 'erd-btn-active' : ''}`}
+            onClick={() => setKeysOnly((v) => !v)}
+            title="Mostrar solo columnas PK, FK y Unique"
+          >
+            <KeyRound size={14} />
+            <span>Solo claves</span>
+          </button>
+
+          <button
+            className="erd-btn"
+            onClick={() => runLayout(direction, keysOnly)}
+            disabled={subgraph.nodes.length === 0}
+            title="Recalcular posiciones automáticamente"
+          >
+            <Network size={14} />
+            <span>Auto-layout</span>
+          </button>
+
+          <div className="erd-toolbar-divider" />
+
+          <button
+            className="erd-btn"
+            onClick={handleCopyMermaid}
+            disabled={subgraph.nodes.length === 0}
+            title="Copiar subgrafo como código Mermaid"
+          >
+            {copiedMermaid ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copiedMermaid ? 'Copiado' : 'Mermaid'}</span>
+          </button>
+
+          <button
+            className="erd-btn"
+            onClick={handleDownloadMermaid}
+            disabled={subgraph.nodes.length === 0}
+            title="Descargar archivo .mmd"
+          >
+            <Download size={14} />
+          </button>
+
+          <button
+            className="erd-btn"
+            onClick={onReloadSchema}
+            disabled={isReloading}
+            title="Volver a leer schema.prisma"
+          >
+            <RefreshCw size={14} className={isReloading ? 'erd-spin' : ''} />
+          </button>
+        </div>
+
+        {subgraph.nodes.length === 0 ? (
+          <div className="erd-empty-state">
+            <Network size={42} strokeWidth={1.4} />
+            <h3>Selecciona tablas para construir tu diagrama</h3>
+            <p>
+              Marca uno o más modelos en el panel izquierdo y usa <strong>+1 salto</strong> para
+              incluir automáticamente las tablas relacionadas por llave foránea.
+            </p>
+          </div>
+        ) : (
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            nodeTypes={nodeTypes}
+            fitView
+            minZoom={0.15}
+            maxZoom={2}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#cbd5e1" />
+            <Controls />
+            <MiniMap nodeStrokeWidth={2} pannable zoomable nodeColor="#3b82f6" />
+          </ReactFlow>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ErdView() {
+  const [graph, setGraph] = useState<ErdGraph | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchSchema = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/erd');
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo cargar el esquema de Prisma.');
+      }
+      setGraph(data as ErdGraph);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSchema();
+  }, [fetchSchema]);
+
+  if (loading && !graph) {
+    return <div className="erd-status-screen">Cargando modelos desde schema.prisma...</div>;
+  }
+
+  if (error && !graph) {
+    return (
+      <div className="erd-status-screen erd-error">
+        <p>Error al leer el esquema: {error}</p>
+        <button className="erd-btn erd-btn-primary" onClick={fetchSchema}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  if (!graph) return null;
+
+  return (
+    <ReactFlowProvider>
+      <ErdCanvas graph={graph} onReloadSchema={fetchSchema} isReloading={loading} />
+    </ReactFlowProvider>
+  );
+}
