@@ -5,6 +5,8 @@ import {
   type Edge,
   MarkerType,
   MiniMap,
+  type NodeRemoveChange,
+  type OnNodesChange,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -29,8 +31,8 @@ import {
 } from 'lucide-react';
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ErdGraph, SavedDiagram } from '../../../shared/erd-types';
-import { applyDagreLayout, type TableFlowNode } from '../lib/dagre-layout';
+import type { ErdEdge, ErdGraph, SavedDiagram } from '../../../shared/erd-types';
+import { applyDagreLayout, NODE_WIDTH, type TableFlowNode } from '../lib/dagre-layout';
 import { parseDiagramsFile, serializeDiagrams } from '../lib/diagram-io';
 import { downloadTextFile, slugify } from '../lib/download';
 import {
@@ -124,6 +126,36 @@ interface ErdCanvasProps {
   isReloading: boolean;
 }
 
+function buildFlowEdges(subgraphEdges: ErdEdge[]): Edge[] {
+  return subgraphEdges.map((edge) => {
+    const fieldLabel = edge.fromFields.length > 0 ? edge.fromFields.join(', ') : '';
+    const label = fieldLabel ? `${edge.cardinality} (${fieldLabel})` : edge.cardinality;
+
+    return {
+      id: edge.id,
+      source: edge.from,
+      target: edge.to,
+      type: edge.isSelfRelation ? 'default' : 'smoothstep',
+      animated: edge.isImplicitManyToMany,
+      label,
+      labelStyle: { fontSize: 11, fontWeight: 600, fill: '#334155' },
+      labelBgStyle: { fill: '#f8fafc', fillOpacity: 0.92 },
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 4,
+      style: {
+        stroke: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
+        strokeWidth: 1.75,
+      },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 16,
+        height: 16,
+        color: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
+      },
+    };
+  });
+}
+
 function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   const { fitView } = useReactFlow();
 
@@ -157,6 +189,30 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<TableFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const hasInitializedLayoutRef = useRef(false);
+  const pendingFullLayoutRef = useRef(false);
+  const prevDirectionRef = useRef(direction);
+
+  const handleNodesChange: OnNodesChange<TableFlowNode> = useCallback(
+    (changes) => {
+      onNodesChange(changes);
+
+      const removedIds = changes
+        .filter((change): change is NodeRemoveChange => change.type === 'remove')
+        .map((change) => change.id);
+
+      if (removedIds.length > 0) {
+        const removedSet = new Set(removedIds);
+
+        setSelectedTables((prev) => {
+          const next = new Set([...prev].filter((id) => !removedSet.has(id)));
+
+          return next.size === prev.size ? prev : next;
+        });
+      }
+    },
+    [onNodesChange],
+  );
 
   // Persistir la vista actual para sobrevivir a recargas
   useEffect(() => {
@@ -202,48 +258,81 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         data: { model, keysOnly: onlyKeys },
       }));
 
-      const flowEdges: Edge[] = subgraph.edges.map((edge) => {
-        const fieldLabel = edge.fromFields.length > 0 ? edge.fromFields.join(', ') : '';
-        const label = fieldLabel ? `${edge.cardinality} (${fieldLabel})` : edge.cardinality;
-
-        return {
-          id: edge.id,
-          source: edge.from,
-          target: edge.to,
-          type: edge.isSelfRelation ? 'default' : 'smoothstep',
-          animated: edge.isImplicitManyToMany,
-          label,
-          labelStyle: { fontSize: 11, fontWeight: 600, fill: '#334155' },
-          labelBgStyle: { fill: '#f8fafc', fillOpacity: 0.92 },
-          labelBgPadding: [6, 3],
-          labelBgBorderRadius: 4,
-          style: {
-            stroke: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
-            strokeWidth: 1.75,
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            width: 16,
-            height: 16,
-            color: edge.isImplicitManyToMany ? '#8b5cf6' : '#64748b',
-          },
-        };
-      });
-
+      const flowEdges = buildFlowEdges(subgraph.edges);
       const layouted = applyDagreLayout(flowNodes, flowEdges, dir);
       setNodes(layouted.nodes);
       setEdges(layouted.edges);
+      hasInitializedLayoutRef.current = layouted.nodes.length > 0;
 
-      requestAnimationFrame(() => {
-        fitView({ padding: 0.18, duration: 250 });
-      });
+      if (layouted.nodes.length > 0) {
+        requestAnimationFrame(() => {
+          fitView({ padding: 0.18, duration: 250 });
+        });
+      }
     },
     [subgraph, setNodes, setEdges, fitView],
   );
 
+  // Sincronizar nodos y aristas con la selección sin resetear posiciones ni zoom
   useEffect(() => {
-    runLayout(direction, keysOnly);
-  }, [runLayout, direction, keysOnly]);
+    if (subgraph.nodes.length === 0) {
+      setNodes([]);
+      setEdges([]);
+
+      hasInitializedLayoutRef.current = false;
+      pendingFullLayoutRef.current = false;
+      prevDirectionRef.current = direction;
+
+      return;
+    }
+
+    const directionChanged = prevDirectionRef.current !== direction;
+    prevDirectionRef.current = direction;
+
+    if (!hasInitializedLayoutRef.current || pendingFullLayoutRef.current || directionChanged) {
+      pendingFullLayoutRef.current = false;
+      runLayout(direction, keysOnly);
+
+      return;
+    }
+
+    setNodes((prevNodes) => {
+      const existingById = new Map(prevNodes.map((n) => [n.id, n]));
+      let maxX = 0;
+      let minY = 0;
+
+      if (prevNodes.length > 0) {
+        maxX = Math.max(...prevNodes.map((n) => n.position.x));
+        minY = Math.min(...prevNodes.map((n) => n.position.y));
+      }
+
+      const newNodeStartX = prevNodes.length > 0 ? maxX + NODE_WIDTH + 80 : 0;
+      let newNodeIndex = 0;
+
+      return subgraph.nodes.map((model) => {
+        const existing = existingById.get(model.id);
+
+        if (existing) {
+          return {
+            ...existing,
+            data: { model, keysOnly },
+          };
+        }
+
+        const position = { x: newNodeStartX, y: minY + newNodeIndex * 220 };
+        newNodeIndex++;
+
+        return {
+          id: model.id,
+          type: 'table',
+          position,
+          data: { model, keysOnly },
+        };
+      });
+    });
+
+    setEdges(buildFlowEdges(subgraph.edges));
+  }, [subgraph, direction, keysOnly, runLayout, setNodes, setEdges]);
 
   const filteredModels = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -300,6 +389,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
   const handleLoadDiagram = (diagram: SavedDiagram) => {
     const validIds = new Set(graph.nodes.map((n) => n.id));
+    pendingFullLayoutRef.current = true;
+
     setSelectedTables(new Set(diagram.tables.filter((t) => validIds.has(t))));
     setDirection(diagram.direction);
     setKeysOnly(diagram.keysOnly);
@@ -656,7 +747,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
           <ReactFlow
             nodes={nodes}
             edges={edges}
-            onNodesChange={onNodesChange}
+            onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
             nodeTypes={nodeTypes}
             fitView
