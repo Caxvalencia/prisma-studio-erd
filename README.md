@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/logo.png" alt="Prisma Studio ERD Logo" width="220" />
+  <img src="https://raw.githubusercontent.com/Caxvalencia/prisma-studio-erd/main/docs/logo.png" alt="Prisma Studio ERD Logo" width="220" />
   <h1>Prisma Studio ERD</h1>
   <p><b>Wrapper de Prisma Studio para PostgreSQL con Diagramas ERD Interactivos y Filtrables por Tablas</b></p>
 
