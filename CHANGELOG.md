@@ -1,0 +1,29 @@
+# Changelog
+
+Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
+
+## v0.1.1 - 2026-12-20
+
+### Novedades
+
+- add edition for naming of diagrams saved ([a56d930](https://github.com/Caxvalencia/prisma-studio-erd/commit/a56d930))
+- add persistence of state of diagrams ([d90657f](https://github.com/Caxvalencia/prisma-studio-erd/commit/d90657f))
+- persist view state, auto-save active diagram, and add release Makefile ([61d7344](https://github.com/Caxvalencia/prisma-studio-erd/commit/61d7344))
+- add persistence of state when refresh browser ([f2d4fd1](https://github.com/Caxvalencia/prisma-studio-erd/commit/f2d4fd1))
+- initial prisma-studio-erd CLI and interactive ERD viewer ([0f19d55](https://github.com/Caxvalencia/prisma-studio-erd/commit/0f19d55))
+
+### Correcciones
+
+- improvements in ERD view, synchronize view tables with leftselector ([e6a6098](https://github.com/Caxvalencia/prisma-studio-erd/commit/e6a6098))
+
+### Documentación
+
+- update README with SVG export, diagram import/export and undo ([aec16a8](https://github.com/Caxvalencia/prisma-studio-erd/commit/aec16a8))
+
+### Mantenimiento
+
+- automate prebuild validation and changelog generation ([e96a445](https://github.com/Caxvalencia/prisma-studio-erd/commit/e96a445))
+- prepare package metadata and optimize runtime dependencies ([7fe67a9](https://github.com/Caxvalencia/prisma-studio-erd/commit/7fe67a9))
+- update diagram of README ([6880d6a](https://github.com/Caxvalencia/prisma-studio-erd/commit/6880d6a))
+- remove icons and add links to tools ([607d352](https://github.com/Caxvalencia/prisma-studio-erd/commit/607d352))
+- update README style header ([dad66f8](https://github.com/Caxvalencia/prisma-studio-erd/commit/dad66f8))
