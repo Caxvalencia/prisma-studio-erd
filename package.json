@@ -22,12 +22,14 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
     "dev": "concurrently \"pnpm:dev:server\" \"pnpm:dev:web\"",
     "dev:server": "tsx watch src/cli.ts --no-open",
     "dev:web": "vite --config src/web/vite.config.ts",
+    "prebuild": "pnpm run validate",
     "build": "pnpm run build:server && pnpm run build:web",
     "build:server": "tsc -p tsconfig.server.json",
     "build:web": "vite build --config src/web/vite.config.ts",
@@ -37,6 +39,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "validate": "pnpm run typecheck && pnpm run lint && pnpm run format:check",
+    "changelog": "node scripts/changelog.mjs",
     "prepublishOnly": "pnpm run build"
   },
   "keywords": [
