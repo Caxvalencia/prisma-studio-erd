@@ -2,6 +2,12 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.2](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.1...v0.1.2) - 2026-12-20
+
+### Novedades
+
+- add colored CLI startup banner with package version ([cfa3eb8](https://github.com/Caxvalencia/prisma-studio-erd/commit/cfa3eb8))
+
 ## v0.1.1 - 2026-12-20
 
 ### Novedades
