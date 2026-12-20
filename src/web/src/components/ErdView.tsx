@@ -45,7 +45,12 @@ import type {
   NodePosition,
   SavedDiagram,
 } from '../../../shared/erd-types';
-import { applyDagreLayout, NODE_WIDTH, type TableFlowNode } from '../lib/dagre-layout';
+import {
+  applyDagreLayout,
+  NODE_WIDTH,
+  routeEdgesSmartly,
+  type TableFlowNode,
+} from '../lib/dagre-layout';
 import { parseDiagramsFile, serializeDiagrams } from '../lib/diagram-io';
 import { downloadTextFile, slugify } from '../lib/download';
 import {
@@ -248,6 +253,7 @@ function buildFlowEdges(subgraphEdges: ErdEdge[]): Edge[] {
       source: edge.from,
       target: edge.to,
       type: edge.isSelfRelation ? 'default' : 'smoothstep',
+      pathOptions: edge.isSelfRelation ? undefined : { borderRadius: 12, offset: 24 },
       animated: edge.isImplicitManyToMany,
       label,
       labelStyle: { fontSize: 11, fontWeight: 600, fill: '#334155' },
@@ -438,7 +444,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     const tableNodes = getNodes().filter((n): n is TableFlowNode => n.type === 'table');
     const nextPositions = extractNodePositions(tableNodes);
     commitPositions(nextPositions);
-  }, [getNodes, commitPositions]);
+    setEdges((prev) => routeEdgesSmartly(tableNodes, prev));
+  }, [getNodes, commitPositions, setEdges]);
 
   const handleUpdateAnnotation = useCallback((id: string, patch: Partial<DiagramAnnotation>) => {
     setAnnotations((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
@@ -512,6 +519,27 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       if (tableChanges.length > 0) {
         onNodesChange(tableChanges);
 
+        const movedTable = tableChanges.some(
+          (change) => change.type === 'position' && change.position,
+        );
+        if (movedTable) {
+          const updatedPos = new Map<string, { x: number; y: number }>();
+          for (const change of tableChanges) {
+            if (change.type === 'position' && change.position) {
+              updatedPos.set(change.id, change.position);
+            }
+          }
+
+          const currentTableNodes = getNodes()
+            .filter((n): n is TableFlowNode => n.type === 'table')
+            .map((n) => {
+              const nextPos = updatedPos.get(n.id);
+              return nextPos ? { ...n, position: nextPos } : n;
+            });
+
+          setEdges((prev) => routeEdgesSmartly(currentTableNodes, prev));
+        }
+
         const removedIds = tableChanges
           .filter((change): change is NodeRemoveChange => change.type === 'remove')
           .map((change) => change.id);
@@ -555,7 +583,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         });
       }
     },
-    [onNodesChange, annotationIds],
+    [onNodesChange, annotationIds, getNodes, setEdges],
   );
 
   // Persistir la vista actual para sobrevivir a recargas
@@ -671,7 +699,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         : layouted.nodes;
 
       setNodes(finalNodes);
-      setEdges(layouted.edges);
+      setEdges(routeEdgesSmartly(finalNodes, layouted.edges));
       hasInitializedLayoutRef.current = finalNodes.length > 0;
 
       if (finalNodes.length > 0) {

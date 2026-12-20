@@ -13,10 +13,14 @@ export const TableNode = memo(function TableNode({ data, selected }: NodeProps<T
 
   return (
     <div className={`erd-table-node ${selected ? 'is-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} className="erd-handle" />
-      <Handle type="source" position={Position.Right} className="erd-handle" />
-      <Handle type="target" position={Position.Top} id="top" className="erd-handle" />
-      <Handle type="source" position={Position.Bottom} id="bottom" className="erd-handle" />
+      <Handle type="target" position={Position.Left} id="t-left" className="erd-handle" />
+      <Handle type="source" position={Position.Left} id="s-left" className="erd-handle" />
+      <Handle type="target" position={Position.Right} id="t-right" className="erd-handle" />
+      <Handle type="source" position={Position.Right} id="s-right" className="erd-handle" />
+      <Handle type="target" position={Position.Top} id="t-top" className="erd-handle" />
+      <Handle type="source" position={Position.Top} id="s-top" className="erd-handle" />
+      <Handle type="target" position={Position.Bottom} id="t-bottom" className="erd-handle" />
+      <Handle type="source" position={Position.Bottom} id="s-bottom" className="erd-handle" />
 
       <div className="erd-table-header">
         <Table2 size={14} className="erd-table-icon" />

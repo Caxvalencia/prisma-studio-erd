@@ -66,5 +66,75 @@ export function applyDagreLayout(
     };
   });
 
-  return { nodes: layoutedNodes, edges };
+  return { nodes: layoutedNodes, edges: routeEdgesSmartly(layoutedNodes, edges) };
+}
+
+/**
+ * Elige dinámicamente los handles (arriba/abajo/izquierda/derecha) más cercanos
+ * entre cada par de tablas según su posición actual para evitar cruces y bucles largos.
+ * Si ningún handle cambia, devuelve la misma referencia de array para evitar re-renders.
+ */
+export function routeEdgesSmartly(nodes: TableFlowNode[], edges: Edge[]): Edge[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  let changed = false;
+
+  const nextEdges = edges.map((edge) => {
+    const source = byId.get(edge.source);
+    const target = byId.get(edge.target);
+
+    if (!source || !target) return edge;
+
+    let sourceHandle: string;
+    let targetHandle: string;
+
+    if (edge.source === edge.target) {
+      sourceHandle = 's-right';
+      targetHandle = 't-top';
+    } else {
+      const sourceWidth = source.measured?.width ?? NODE_WIDTH;
+      const sourceHeight =
+        source.measured?.height ?? estimateNodeHeight(source.data.model, source.data.keysOnly);
+      const targetWidth = target.measured?.width ?? NODE_WIDTH;
+      const targetHeight =
+        target.measured?.height ?? estimateNodeHeight(target.data.model, target.data.keysOnly);
+
+      const sx = source.position.x + sourceWidth / 2;
+      const sy = source.position.y + sourceHeight / 2;
+      const tx = target.position.x + targetWidth / 2;
+      const ty = target.position.y + targetHeight / 2;
+
+      const dx = tx - sx;
+      const dy = ty - sy;
+
+      // Margen de histéresis leve para evitar parpadeos en ángulos cercanos a 45°
+      if (Math.abs(dx) >= Math.abs(dy) * 0.9) {
+        if (dx >= 0) {
+          sourceHandle = 's-right';
+          targetHandle = 't-left';
+        } else {
+          sourceHandle = 's-left';
+          targetHandle = 't-right';
+        }
+      } else if (dy >= 0) {
+        sourceHandle = 's-bottom';
+        targetHandle = 't-top';
+      } else {
+        sourceHandle = 's-top';
+        targetHandle = 't-bottom';
+      }
+    }
+
+    if (edge.sourceHandle === sourceHandle && edge.targetHandle === targetHandle) {
+      return edge;
+    }
+
+    changed = true;
+    return {
+      ...edge,
+      sourceHandle,
+      targetHandle,
+    };
+  });
+
+  return changed ? nextEdges : edges;
 }
