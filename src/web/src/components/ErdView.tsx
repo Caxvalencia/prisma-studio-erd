@@ -5,6 +5,7 @@ import {
   type Edge,
   MarkerType,
   MiniMap,
+  type NodeChange,
   type NodeRemoveChange,
   type OnMoveEnd,
   type OnNodesChange,
@@ -28,6 +29,8 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  SquareDashed,
+  StickyNote,
   Trash2,
   Upload,
   X,
@@ -35,6 +38,7 @@ import {
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+  DiagramAnnotation,
   DiagramViewport,
   ErdEdge,
   ErdGraph,
@@ -51,11 +55,21 @@ import {
   filterSubgraph,
 } from '../lib/graph-filter';
 import { exportDiagramToSvg } from '../lib/svg-export';
+import {
+  type GroupBoxFlowNode,
+  GroupBoxNode,
+  type NoteFlowNode,
+  NoteNode,
+} from './AnnotationNodes';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TableNode } from './TableNode';
 
+type ErdFlowNode = TableFlowNode | GroupBoxFlowNode | NoteFlowNode;
+
 const nodeTypes = {
   table: TableNode,
+  groupBox: GroupBoxNode,
+  note: NoteNode,
 };
 
 const STORAGE_KEY = 'prisma-studio-erd:saved-diagrams:v1';
@@ -68,6 +82,7 @@ interface ViewState {
   activeDiagramId: string | null;
   positions?: Record<string, NodePosition>;
   viewport?: DiagramViewport;
+  annotations?: DiagramAnnotation[];
 }
 
 function sanitizeViewport(raw: unknown): DiagramViewport | undefined {
@@ -170,6 +185,7 @@ function loadViewState(): Partial<ViewState> | null {
       activeDiagramId: typeof p.activeDiagramId === 'string' ? p.activeDiagramId : null,
       positions: sanitizeNodePositions(p.positions),
       viewport: sanitizeViewport(p.viewport),
+      annotations: Array.isArray(p.annotations) ? p.annotations : undefined,
     };
   } catch {
     return null;
@@ -253,7 +269,8 @@ function buildFlowEdges(subgraphEdges: ErdEdge[]): Edge[] {
 }
 
 function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
-  const { fitView, getNodes, getViewport, setViewport } = useReactFlow<TableFlowNode>();
+  const { fitView, getNodes, getViewport, setViewport, screenToFlowPosition } =
+    useReactFlow<ErdFlowNode>();
 
   const [initialView] = useState(() => loadViewState());
   const [selectedTables, setSelectedTables] = useState<Set<string>>(() => {
@@ -305,6 +322,14 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
     return activeDiagram?.viewport ?? initialView?.viewport;
   });
+  const [annotations, setAnnotations] = useState<DiagramAnnotation[]>(() => {
+    const activeDiagram = initialView?.activeDiagramId
+      ? savedDiagrams.find((d) => d.id === initialView.activeDiagramId)
+      : undefined;
+
+    return activeDiagram?.annotations ?? initialView?.annotations ?? [];
+  });
+  const [selectedAnnotationIds, setSelectedAnnotationIds] = useState<Set<string>>(() => new Set());
   const hasInitializedLayoutRef = useRef(false);
   const pendingFullLayoutRef = useRef(false);
   const pendingPositionsRef = useRef<Record<string, NodePosition> | null>(
@@ -410,29 +435,127 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   );
 
   const handleNodeDragStop = useCallback(() => {
-    const nextPositions = extractNodePositions(getNodes());
+    const tableNodes = getNodes().filter((n): n is TableFlowNode => n.type === 'table');
+    const nextPositions = extractNodePositions(tableNodes);
     commitPositions(nextPositions);
   }, [getNodes, commitPositions]);
 
-  const handleNodesChange: OnNodesChange<TableFlowNode> = useCallback(
+  const handleUpdateAnnotation = useCallback((id: string, patch: Partial<DiagramAnnotation>) => {
+    setAnnotations((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  }, []);
+
+  const handleDeleteAnnotation = useCallback((id: string) => {
+    setAnnotations((prev) => prev.filter((a) => a.id !== id));
+    setSelectedAnnotationIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const handleAddAnnotation = useCallback(
+    (kind: DiagramAnnotation['kind']) => {
+      const center = screenToFlowPosition({
+        x: window.innerWidth * 0.6,
+        y: window.innerHeight * 0.45,
+      });
+
+      const width = kind === 'group' ? 360 : 210;
+      const height = kind === 'group' ? 240 : 120;
+
+      const annotation: DiagramAnnotation = {
+        id: crypto.randomUUID(),
+        kind,
+        text: kind === 'group' ? 'Nuevo grupo' : '',
+        x: Math.round(center.x - width / 2),
+        y: Math.round(center.y - height / 2),
+        width,
+        height,
+        color: kind === 'group' ? 'blue' : 'amber',
+      };
+
+      setAnnotations((prev) => [...prev, annotation]);
+      setSelectedAnnotationIds(new Set([annotation.id]));
+    },
+    [screenToFlowPosition],
+  );
+
+  const annotationIds = useMemo(() => new Set(annotations.map((a) => a.id)), [annotations]);
+
+  const handleNodesChange: OnNodesChange<ErdFlowNode> = useCallback(
     (changes) => {
-      onNodesChange(changes);
+      const tableChanges: NodeChange<TableFlowNode>[] = [];
+      const positionUpdates = new Map<string, { x: number; y: number }>();
+      const removedAnnotationIds: string[] = [];
+      const selectionUpdates = new Map<string, boolean>();
 
-      const removedIds = changes
-        .filter((change): change is NodeRemoveChange => change.type === 'remove')
-        .map((change) => change.id);
+      for (const change of changes) {
+        const id = 'id' in change ? change.id : undefined;
 
-      if (removedIds.length > 0) {
-        const removedSet = new Set(removedIds);
+        if (id && annotationIds.has(id)) {
+          if (change.type === 'position' && change.position) {
+            positionUpdates.set(id, {
+              x: Math.round(change.position.x),
+              y: Math.round(change.position.y),
+            });
+          } else if (change.type === 'remove') {
+            removedAnnotationIds.push(id);
+          } else if (change.type === 'select') {
+            selectionUpdates.set(id, change.selected);
+          }
+        } else {
+          tableChanges.push(change as NodeChange<TableFlowNode>);
+        }
+      }
 
-        setSelectedTables((prev) => {
-          const next = new Set([...prev].filter((id) => !removedSet.has(id)));
+      if (tableChanges.length > 0) {
+        onNodesChange(tableChanges);
 
-          return next.size === prev.size ? prev : next;
+        const removedIds = tableChanges
+          .filter((change): change is NodeRemoveChange => change.type === 'remove')
+          .map((change) => change.id);
+
+        if (removedIds.length > 0) {
+          const removedSet = new Set(removedIds);
+
+          setSelectedTables((prev) => {
+            const next = new Set([...prev].filter((id) => !removedSet.has(id)));
+
+            return next.size === prev.size ? prev : next;
+          });
+        }
+      }
+
+      if (positionUpdates.size > 0 || removedAnnotationIds.length > 0) {
+        const removedSet = new Set(removedAnnotationIds);
+
+        setAnnotations((prev) =>
+          prev
+            .filter((a) => !removedSet.has(a.id))
+            .map((a) => {
+              const pos = positionUpdates.get(a.id);
+              return pos ? { ...a, x: pos.x, y: pos.y } : a;
+            }),
+        );
+      }
+
+      if (selectionUpdates.size > 0 || removedAnnotationIds.length > 0) {
+        setSelectedAnnotationIds((prev) => {
+          const next = new Set(prev);
+
+          for (const id of removedAnnotationIds) next.delete(id);
+
+          for (const [id, isSelected] of selectionUpdates) {
+            if (isSelected) next.add(id);
+            else next.delete(id);
+          }
+
+          return next;
         });
       }
     },
-    [onNodesChange],
+    [onNodesChange, annotationIds],
   );
 
   // Persistir la vista actual para sobrevivir a recargas
@@ -444,8 +567,17 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       activeDiagramId,
       positions: Object.keys(layoutPositions).length > 0 ? layoutPositions : undefined,
       viewport: savedViewport,
+      annotations: annotations.length > 0 ? annotations : undefined,
     });
-  }, [selectedTables, direction, keysOnly, activeDiagramId, layoutPositions, savedViewport]);
+  }, [
+    selectedTables,
+    direction,
+    keysOnly,
+    activeDiagramId,
+    layoutPositions,
+    savedViewport,
+    annotations,
+  ]);
 
   // Auto-guardar cambios en el diagrama activo para no perder ediciones al cambiar de diagrama
   useEffect(() => {
@@ -461,7 +593,15 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         current.tables.length === nextTables.length &&
         current.tables.every((t) => selectedTables.has(t));
 
-      if (sameTables && current.direction === direction && current.keysOnly === keysOnly) {
+      const sameAnnotations =
+        JSON.stringify(current.annotations ?? []) === JSON.stringify(annotations);
+
+      if (
+        sameTables &&
+        sameAnnotations &&
+        current.direction === direction &&
+        current.keysOnly === keysOnly
+      ) {
         return prev;
       }
 
@@ -472,12 +612,13 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
               tables: nextTables,
               direction,
               keysOnly,
+              annotations: annotations.length > 0 ? annotations : undefined,
               updatedAt: new Date().toISOString(),
             }
           : d,
       );
     });
-  }, [activeDiagramId, selectedTables, direction, keysOnly]);
+  }, [activeDiagramId, selectedTables, direction, keysOnly, annotations]);
 
   // Persistir diagramas guardados ante cualquier cambio (crear, eliminar, deshacer, importar)
   useEffect(() => {
@@ -642,6 +783,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
   const handleClearSelection = () => {
     setSelectedTables(new Set());
+    setAnnotations([]);
+    setSelectedAnnotationIds(new Set());
     setActiveDiagramId(null);
   };
 
@@ -660,7 +803,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         ? activeDiagram
         : savedDiagrams.find((d) => d.name.trim().toLowerCase() === normalizedName);
 
-    const currentPositions = extractNodePositions(getNodes());
+    const tableNodes = getNodes().filter((n): n is TableFlowNode => n.type === 'table');
+    const currentPositions = extractNodePositions(tableNodes);
     const currentViewport = sanitizeViewport(getViewport());
 
     const diagram: SavedDiagram = {
@@ -671,6 +815,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       keysOnly,
       ...(Object.keys(currentPositions).length > 0 ? { positions: currentPositions } : {}),
       ...(currentViewport ? { viewport: currentViewport } : {}),
+      ...(annotations.length > 0 ? { annotations } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -696,6 +841,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     setKeysOnly(diagram.keysOnly);
     setActiveDiagramId(diagram.id);
     setSavedViewport(diagram.viewport);
+    setAnnotations(diagram.annotations ? diagram.annotations.map((a) => ({ ...a })) : []);
+    setSelectedAnnotationIds(new Set());
     setNewDiagramName(diagram.name);
   };
 
@@ -874,6 +1021,37 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
     downloadTextFile(`${exportBaseName}.svg`, svg, 'image/svg+xml;charset=utf-8');
   };
+
+  const annotationFlowNodes = useMemo<Array<GroupBoxFlowNode | NoteFlowNode>>(
+    () =>
+      annotations.map((annotation) => {
+        const common = {
+          id: annotation.id,
+          position: { x: annotation.x, y: annotation.y },
+          width: annotation.width,
+          height: annotation.height,
+          selected: selectedAnnotationIds.has(annotation.id),
+          style: { width: annotation.width, height: annotation.height },
+          data: {
+            annotation,
+            onUpdate: handleUpdateAnnotation,
+            onDelete: handleDeleteAnnotation,
+          },
+        };
+
+        if (annotation.kind === 'group') {
+          return { ...common, type: 'groupBox' as const, zIndex: -1 };
+        }
+
+        return { ...common, type: 'note' as const, zIndex: 10 };
+      }),
+    [annotations, selectedAnnotationIds, handleUpdateAnnotation, handleDeleteAnnotation],
+  );
+
+  const allFlowNodes = useMemo<ErdFlowNode[]>(
+    () => [...annotationFlowNodes, ...nodes],
+    [annotationFlowNodes, nodes],
+  );
 
   return (
     <div className="erd-layout">
@@ -1107,6 +1285,26 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
           <button
             className="erd-btn"
+            onClick={() => handleAddAnnotation('group')}
+            title="Agregar rectángulo para agrupar tablas"
+          >
+            <SquareDashed size={14} />
+            <span>Grupo</span>
+          </button>
+
+          <button
+            className="erd-btn"
+            onClick={() => handleAddAnnotation('note')}
+            title="Agregar nota o texto libre"
+          >
+            <StickyNote size={14} />
+            <span>Nota</span>
+          </button>
+
+          <div className="erd-toolbar-divider" />
+
+          <button
+            className="erd-btn"
             onClick={handleCopyMermaid}
             disabled={subgraph.nodes.length === 0}
             title="Copiar subgrafo como código Mermaid"
@@ -1144,7 +1342,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
           </button>
         </div>
 
-        {subgraph.nodes.length === 0 ? (
+        {subgraph.nodes.length === 0 && annotations.length === 0 ? (
           <div className="erd-empty-state">
             <Network size={42} strokeWidth={1.4} />
             <h3>Selecciona tablas para construir tu diagrama</h3>
@@ -1155,7 +1353,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
           </div>
         ) : (
           <ReactFlow
-            nodes={nodes}
+            nodes={allFlowNodes}
             edges={edges}
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}

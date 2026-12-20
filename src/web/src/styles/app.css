@@ -733,3 +733,126 @@ body,
 .erd-toast-close:hover {
   color: #f8fafc;
 }
+
+/* Anotaciones: rectángulos de grupo y notas */
+.erd-group-node {
+  width: 100%;
+  height: 100%;
+  border: 2px dashed #3b82f6;
+  border-radius: 12px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.15s ease;
+}
+
+.erd-group-node.is-selected {
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+
+.erd-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.erd-group-title-input {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.erd-group-title-input:focus {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.erd-note-node {
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid #f59e0b;
+  border-radius: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.erd-note-node.is-selected {
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+
+.erd-note-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.erd-note-textarea {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.erd-annotation-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.erd-color-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.erd-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.erd-color-dot.is-active {
+  border-color: #0f172a;
+  transform: scale(1.15);
+}
+
+.erd-annotation-delete {
+  border: none;
+  background: none;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.erd-annotation-delete:hover {
+  color: #dc2626;
+  background: #fee2e2;
+}

@@ -1,4 +1,9 @@
-import type { DiagramViewport, NodePosition, SavedDiagram } from '../../../shared/erd-types';
+import type {
+  DiagramAnnotation,
+  DiagramViewport,
+  NodePosition,
+  SavedDiagram,
+} from '../../../shared/erd-types';
 
 export const DIAGRAMS_FILE_FORMAT = 'prisma-studio-erd/diagrams';
 export const DIAGRAMS_FILE_VERSION = 1;
@@ -106,6 +111,48 @@ function sanitizeViewport(rawViewport: unknown): DiagramViewport | undefined {
   return { x, y, zoom };
 }
 
+function sanitizeAnnotations(rawAnnotations: unknown): DiagramAnnotation[] | undefined {
+  if (!Array.isArray(rawAnnotations)) return undefined;
+
+  const result: DiagramAnnotation[] = [];
+
+  for (const item of rawAnnotations) {
+    if (!isRecord(item)) continue;
+    if (item.kind !== 'group' && item.kind !== 'note') continue;
+    if (typeof item.text !== 'string') continue;
+
+    const { x, y, width, height } = item;
+
+    if (
+      typeof x !== 'number' ||
+      !Number.isFinite(x) ||
+      typeof y !== 'number' ||
+      !Number.isFinite(y) ||
+      typeof width !== 'number' ||
+      !Number.isFinite(width) ||
+      width <= 0 ||
+      typeof height !== 'number' ||
+      !Number.isFinite(height) ||
+      height <= 0
+    ) {
+      continue;
+    }
+
+    result.push({
+      id: typeof item.id === 'string' && item.id.trim() ? item.id : crypto.randomUUID(),
+      kind: item.kind,
+      text: item.text,
+      x,
+      y,
+      width,
+      height,
+      ...(typeof item.color === 'string' ? { color: item.color } : {}),
+    });
+  }
+
+  return result.length > 0 ? result : undefined;
+}
+
 export function parseDiagramsFile(
   text: string,
   validTableIds: Set<string>,
@@ -148,6 +195,7 @@ export function parseDiagramsFile(
 
     const positions = sanitizePositions(raw.positions, new Set(tables));
     const viewport = sanitizeViewport(raw.viewport);
+    const annotations = sanitizeAnnotations(raw.annotations);
 
     diagrams.push({
       id: crypto.randomUUID(),
@@ -157,6 +205,7 @@ export function parseDiagramsFile(
       keysOnly: raw.keysOnly === true,
       ...(positions ? { positions } : {}),
       ...(viewport ? { viewport } : {}),
+      ...(annotations ? { annotations } : {}),
       updatedAt: new Date().toISOString(),
     });
   }

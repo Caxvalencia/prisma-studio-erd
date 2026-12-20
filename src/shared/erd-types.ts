@@ -48,6 +48,19 @@ export interface DiagramViewport {
   zoom: number;
 }
 
+export type AnnotationKind = 'group' | 'note';
+
+export interface DiagramAnnotation {
+  id: string;
+  kind: AnnotationKind;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: string;
+}
+
 export interface SavedDiagram {
   id: string;
   name: string;
@@ -56,5 +69,6 @@ export interface SavedDiagram {
   keysOnly: boolean;
   positions?: Record<string, NodePosition>;
   viewport?: DiagramViewport;
+  annotations?: DiagramAnnotation[];
   updatedAt: string;
 }
