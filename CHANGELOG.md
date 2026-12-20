@@ -2,6 +2,13 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.5](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.4...v0.1.5) - 2026-12-20
+
+### Novedades
+
+- add resizable group rectangles and sticky notes to ERD canvas ([d59d862](https://github.com/Caxvalencia/prisma-studio-erd/commit/d59d862))
+- persist viewport per diagram and fix fitView centering ([42bb877](https://github.com/Caxvalencia/prisma-studio-erd/commit/42bb877))
+
 ## [v0.1.4](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.3...v0.1.4) - 2026-12-20
 
 ### Correcciones

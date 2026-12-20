@@ -1,6 +1,6 @@
 {
   "name": "prisma-studio-erd",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Prisma Studio extendido con generador interactivo de diagramas ERD filtrables por tablas para PostgreSQL (Prisma 7).",
   "type": "module",
   "author": "Cax <caxvalencia@gmail.com>",
