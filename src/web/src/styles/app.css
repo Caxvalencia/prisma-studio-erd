@@ -248,9 +248,11 @@ body,
 
 .erd-diagram-load {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   border: none;
   background: none;
   padding: 4px 2px;
@@ -265,12 +267,34 @@ body,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 145px;
+  flex: 1;
+  min-width: 0;
 }
 
 .erd-diagram-meta {
   font-size: 11px;
   color: var(--erd-muted);
+  white-space: nowrap;
+}
+
+.erd-diagram-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.erd-diagram-rename-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--erd-primary);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12.5px;
+  color: var(--erd-text);
+  background: #ffffff;
+  outline: none;
+  margin-right: 4px;
 }
 
 .erd-icon-btn {

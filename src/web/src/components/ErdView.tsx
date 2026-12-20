@@ -24,10 +24,12 @@ import {
   KeyRound,
   LayoutGrid,
   Network,
+  Pencil,
   RefreshCw,
   Search,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -239,6 +241,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   );
 
   const [newDiagramName, setNewDiagramName] = useState('');
+  const [editingDiagramId, setEditingDiagramId] = useState<string | null>(null);
+  const [editingDiagramName, setEditingDiagramName] = useState('');
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SavedDiagram | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -559,6 +563,53 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     setNewDiagramName(diagram.name);
   };
 
+  const handleStartRename = (diagram: SavedDiagram) => {
+    setEditingDiagramId(diagram.id);
+    setEditingDiagramName(diagram.name);
+  };
+
+  const handleCancelRename = () => {
+    setEditingDiagramId(null);
+    setEditingDiagramName('');
+  };
+
+  const handleConfirmRename = () => {
+    if (!editingDiagramId) return;
+
+    const trimmed = editingDiagramName.trim();
+    const target = savedDiagrams.find((d) => d.id === editingDiagramId);
+
+    if (!target || !trimmed || trimmed === target.name) {
+      handleCancelRename();
+
+      return;
+    }
+
+    const duplicate = savedDiagrams.some(
+      (d) => d.id !== editingDiagramId && d.name.trim().toLowerCase() === trimmed.toLowerCase(),
+    );
+
+    if (duplicate) {
+      setToast({ message: `Ya existe un diagrama llamado "${trimmed}"` });
+
+      return;
+    }
+
+    setSavedDiagrams((prev) =>
+      prev.map((d) =>
+        d.id === editingDiagramId
+          ? { ...d, name: trimmed, updatedAt: new Date().toISOString() }
+          : d,
+      ),
+    );
+
+    if (activeDiagramId === editingDiagramId) {
+      setNewDiagramName(trimmed);
+    }
+
+    handleCancelRename();
+  };
+
   const restoreDiagram = (diagram: SavedDiagram, index: number) => {
     setSavedDiagrams((prev) => {
       if (prev.some((d) => d.id === diagram.id)) {
@@ -745,24 +796,73 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
           {savedDiagrams.length > 0 && (
             <ul className="erd-diagram-list">
-              {savedDiagrams.map((d) => (
-                <li
-                  key={d.id}
-                  className={`erd-diagram-item ${activeDiagramId === d.id ? 'is-active' : ''}`}
-                >
-                  <button className="erd-diagram-load" onClick={() => handleLoadDiagram(d)}>
-                    <span className="erd-diagram-name">{d.name}</span>
-                    <span className="erd-diagram-meta">{d.tables.length} tablas</span>
-                  </button>
-                  <button
-                    className="erd-icon-btn"
-                    onClick={() => setPendingDelete(d)}
-                    title="Eliminar diagrama"
+              {savedDiagrams.map((d) => {
+                const isEditing = editingDiagramId === d.id;
+
+                return (
+                  <li
+                    key={d.id}
+                    className={`erd-diagram-item ${activeDiagramId === d.id ? 'is-active' : ''}`}
                   >
-                    <Trash2 size={13} />
-                  </button>
-                </li>
-              ))}
+                    {isEditing ? (
+                      <>
+                        <input
+                          type="text"
+                          className="erd-diagram-rename-input"
+                          value={editingDiagramName}
+                          autoFocus
+                          aria-label="Nuevo nombre del diagrama"
+                          onChange={(e) => setEditingDiagramName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleConfirmRename();
+                            if (e.key === 'Escape') handleCancelRename();
+                          }}
+                        />
+                        <div className="erd-diagram-actions">
+                          <button
+                            className="erd-icon-btn erd-icon-btn-neutral"
+                            onClick={handleConfirmRename}
+                            disabled={!editingDiagramName.trim()}
+                            title="Guardar nombre"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            className="erd-icon-btn erd-icon-btn-neutral"
+                            onClick={handleCancelRename}
+                            title="Cancelar"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <button className="erd-diagram-load" onClick={() => handleLoadDiagram(d)}>
+                          <span className="erd-diagram-name">{d.name}</span>
+                          <span className="erd-diagram-meta">{d.tables.length} tablas</span>
+                        </button>
+                        <div className="erd-diagram-actions">
+                          <button
+                            className="erd-icon-btn erd-icon-btn-neutral"
+                            onClick={() => handleStartRename(d)}
+                            title="Renombrar diagrama"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            className="erd-icon-btn"
+                            onClick={() => setPendingDelete(d)}
+                            title="Eliminar diagrama"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
