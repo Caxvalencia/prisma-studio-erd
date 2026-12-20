@@ -18,6 +18,60 @@ export interface ServerOptions {
   databaseUrl: string;
 }
 
+function readPackageVersion(): string {
+  const currentDir = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(currentDir, '../../package.json'),
+    resolve(currentDir, '../../../package.json'),
+  ];
+
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+
+    try {
+      const pkg = JSON.parse(readFileSync(candidate, 'utf-8')) as { version?: string };
+      if (typeof pkg.version === 'string' && pkg.version.trim()) {
+        return pkg.version.trim();
+      }
+    } catch {
+      // Continuar con la siguiente ruta candidata
+    }
+  }
+
+  return '0.0.0';
+}
+
+function createColors() {
+  const enabled = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+  const wrap = (code: string) => (text: string) => (enabled ? `\x1b[${code}m${text}\x1b[0m` : text);
+
+  return {
+    bold: wrap('1'),
+    dim: wrap('2'),
+    cyan: wrap('36'),
+    brightCyan: wrap('1;36'),
+    green: wrap('32'),
+    magenta: wrap('35'),
+    gray: wrap('90'),
+    white: wrap('97'),
+  };
+}
+
+function printStartupBanner(port: number, schemaPath: string) {
+  const c = createColors();
+  const version = readPackageVersion();
+  const url = `http://localhost:${port}`;
+
+  console.log('');
+  console.log(`  ${c.magenta('◆')} ${c.brightCyan('Prisma Studio ERD')} ${c.green(`v${version}`)}`);
+  console.log(`    ${c.dim('PostgreSQL · Diagramas ERD interactivos')}`);
+  console.log('');
+  console.log(`  ${c.green('➜')}  ${c.bold('Local:')}   ${c.cyan(url)}`);
+  console.log(`  ${c.gray('➜')}  ${c.bold('Schema:')}  ${c.white(schemaPath)}`);
+  console.log(`  ${c.gray('➜')}  ${c.dim('Presiona Ctrl+C para detener')}`);
+  console.log('');
+}
+
 function sanitizePostgresUrl(rawUrl: string): string {
   const url = new URL(rawUrl);
   const prismaOnlyParams = [
@@ -139,11 +193,7 @@ export function startServer(options: ServerOptions) {
   }
 
   const server = serve({ fetch: app.fetch, port: options.port }, () => {
-    console.log('');
-    console.log('  Prisma Studio ERD (PostgreSQL)');
-    console.log(`  -> URL:    http://localhost:${options.port}`);
-    console.log(`  -> Schema: ${options.schemaPath}`);
-    console.log('');
+    printStartupBanner(options.port, options.schemaPath);
   });
 
   const shutdown = async () => {
