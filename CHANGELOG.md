@@ -2,6 +2,14 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.3](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.2...v0.1.3) - 2026-12-20
+
+### Documentación
+
+- add English README.en.md and language switcher ([3f1efa3](https://github.com/Caxvalencia/prisma-studio-erd/commit/3f1efa3))
+- polish README layout with npm badges, CLI reference and FAQ ([3ae86ff](https://github.com/Caxvalencia/prisma-studio-erd/commit/3ae86ff))
+- highlight zero-install usage with pnpm dlx and npx ([e6a5cc8](https://github.com/Caxvalencia/prisma-studio-erd/commit/e6a5cc8))
+
 ## [v0.1.2](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.1...v0.1.2) - 2026-12-20
 
 ### Novedades
