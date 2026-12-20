@@ -37,11 +37,17 @@ export interface ErdGraph {
   parsedAt: string;
 }
 
+export interface NodePosition {
+  x: number;
+  y: number;
+}
+
 export interface SavedDiagram {
   id: string;
   name: string;
   tables: string[];
   direction: 'LR' | 'TB';
   keysOnly: boolean;
+  positions?: Record<string, NodePosition>;
   updatedAt: string;
 }

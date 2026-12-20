@@ -1,4 +1,4 @@
-import type { SavedDiagram } from '../../../shared/erd-types';
+import type { NodePosition, SavedDiagram } from '../../../shared/erd-types';
 
 export const DIAGRAMS_FILE_FORMAT = 'prisma-studio-erd/diagrams';
 export const DIAGRAMS_FILE_VERSION = 1;
@@ -66,6 +66,27 @@ function uniqueName(name: string, usedNames: Set<string>): string {
   return candidate;
 }
 
+function sanitizePositions(
+  rawPositions: unknown,
+  validTableIds: Set<string>,
+): Record<string, NodePosition> | undefined {
+  if (!isRecord(rawPositions)) return undefined;
+
+  const positions: Record<string, NodePosition> = {};
+  let hasEntries = false;
+
+  for (const [id, pos] of Object.entries(rawPositions)) {
+    if (!validTableIds.has(id) || !isRecord(pos)) continue;
+    if (typeof pos.x !== 'number' || !Number.isFinite(pos.x)) continue;
+    if (typeof pos.y !== 'number' || !Number.isFinite(pos.y)) continue;
+
+    positions[id] = { x: pos.x, y: pos.y };
+    hasEntries = true;
+  }
+
+  return hasEntries ? positions : undefined;
+}
+
 export function parseDiagramsFile(
   text: string,
   validTableIds: Set<string>,
@@ -106,12 +127,15 @@ export function parseDiagramsFile(
     const finalName = uniqueName(name, usedNames);
     usedNames.add(finalName);
 
+    const positions = sanitizePositions(raw.positions, new Set(tables));
+
     diagrams.push({
       id: crypto.randomUUID(),
       name: finalName,
       tables,
       direction: raw.direction === 'TB' ? 'TB' : 'LR',
       keysOnly: raw.keysOnly === true,
+      ...(positions ? { positions } : {}),
       updatedAt: new Date().toISOString(),
     });
   }
