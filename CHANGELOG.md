@@ -2,6 +2,12 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.4](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.3...v0.1.4) - 2026-12-20
+
+### Correcciones
+
+- stop keyboard events in ERD sidebar from leaking to Prisma Studio ([86f3dc4](https://github.com/Caxvalencia/prisma-studio-erd/commit/86f3dc4))
+
 ## [v0.1.3](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.2...v0.1.3) - 2026-12-20
 
 ### Documentación
