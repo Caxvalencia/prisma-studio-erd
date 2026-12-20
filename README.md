@@ -28,13 +28,62 @@ Ideal para proyectos grandes donde visualizar todo el esquema completo resulta a
 - **Prisma Studio Completo**: explora, filtra y edita datos de PostgreSQL sin salir de la misma aplicación.
 - **Diagramas ERD Filtrables**: elige exactamente qué tablas incluir en cada diagrama desde el selector lateral.
 - **Expansión `+1 salto`**: agrega automáticamente todas las tablas conectadas por llave foránea (entrantes y salientes).
-- **Diagramas Guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) directamente en tu navegador.
+- **Diagramas Guardados**: guarda múltiples vistas con nombre (ej. _Módulo Pagos_, _Auth y Roles_) directamente en tu navegador, con **renombrado en línea** y **auto-guardado** del diagrama activo.
+- **Persistencia Total**: conserva la pestaña activa, las tablas seleccionadas, la orientación (`LR`/`TB`), el modo _Solo claves_ y la **disposición exacta (`x`/`y`) de cada tabla** al cambiar de diagrama o recargar el navegador.
 - **Auto-layout (Dagre)**: alterna entre vista horizontal (`LR`) y vertical (`TB`), o muestra únicamente columnas clave (`PK` / `FK` / `UQ`).
 - **Soporte Prisma 7**: lee un `schema.prisma` sin `url` en el bloque `datasource` (conexión tomada de `DATABASE_URL` o `--url`), soportando relaciones `1:1`, `1:N`, `N:M` implícitas y auto-relaciones.
 - **Exportación a Mermaid**: copia o descarga cualquier subgrafo filtrado como archivo `.mmd`.
 - **Exportación a SVG**: descarga el diagrama actual como imagen vectorial `.svg`.
 - **Importar / Exportar diagramas guardados**: respalda o comparte todas tus vistas en un archivo `.json`; al importar se omiten tablas inexistentes en el esquema actual y se evitan nombres duplicados.
 - **Confirmaciones y deshacer**: diálogo de confirmación al eliminar diagramas y opción _Deshacer_ en los avisos (eliminar / importar).
+
+---
+
+## Inicio Rápido (sin instalar)
+
+No necesitas agregar `prisma-studio-erd` a tu `package.json`. Puedes ejecutarlo directamente en cualquier proyecto con **`pnpm dlx`** o **`npx`**:
+
+### Con `pnpm dlx` (recomendado)
+
+```bash
+pnpm dlx prisma-studio-erd@latest
+```
+
+### Con `npx`
+
+```bash
+npx prisma-studio-erd@latest
+```
+
+### Con flags explícitos (útil en monorepos o scripts `package.json`)
+
+```bash
+# pnpm
+pnpm dlx prisma-studio-erd@latest \
+  --schema ./prisma/schema.prisma \
+  --port 5555 \
+  --url "postgresql://user:pass@localhost:5432/mydb"
+
+# npm / npx
+npx prisma-studio-erd@latest \
+  --schema ./prisma/schema.prisma \
+  --port 5555 \
+  --url "postgresql://user:pass@localhost:5432/mydb"
+```
+
+> Si tu `DATABASE_URL` ya está definida en el `.env` de la carpeta actual, basta con ejecutar `pnpm dlx prisma-studio-erd@latest` o `npx prisma-studio-erd@latest`.
+>
+> **Nota para `pnpm`**: si tienes configurado `minimum-release-age` y acabamos de publicar una versión nueva, puedes forzarla con `pnpm --config.minimum-release-age=0 dlx prisma-studio-erd@latest`.
+
+### Opciones disponibles del CLI
+
+| Opción             | Descripción                              | Valor por defecto          |
+| ------------------ | ---------------------------------------- | -------------------------- |
+| `--schema <ruta>`  | Ruta al archivo `schema.prisma`          | `./prisma/schema.prisma`   |
+| `--url <postgres>` | Cadena de conexión a PostgreSQL          | `process.env.DATABASE_URL` |
+| `--port <numero>`  | Puerto local del servidor                | `5556`                     |
+| `--no-open`        | Evita abrir el navegador automáticamente | `false`                    |
+| `-h, --help`       | Muestra la ayuda del CLI                 | —                          |
 
 ---
 
@@ -125,36 +174,23 @@ pnpm start -- --schema ./prisma/schema.prisma --port 5556
 
 ---
 
-## Uso en Cualquier Proyecto
+## Scripts, Calidad y Release
 
-```bash
-pnpm dlx prisma-studio-erd
-```
+| Script              | Descripción                                                                    |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`          | Inicia backend y frontend en modo desarrollo con hot-reload                    |
+| `pnpm validate`     | Ejecuta `typecheck`, `lint` y `format:check`                                   |
+| `pnpm build`        | Ejecuta `prebuild` (`validate`) y compila servidor (`tsc`) y frontend (`vite`) |
+| `pnpm start`        | Ejecuta el CLI compilado desde `dist/server/cli.js`                            |
+| `pnpm typecheck`    | Verifica tipos en servidor y frontend sin emitir archivos                      |
+| `pnpm lint`         | Ejecuta ESLint (incluye ordenamiento de imports)                               |
+| `pnpm lint:fix`     | Corrige automáticamente problemas de ESLint y ordena imports                   |
+| `pnpm format`       | Formatea el proyecto con Prettier                                              |
+| `pnpm format:check` | Verifica que todos los archivos cumplan con el formato Prettier                |
+| `pnpm changelog`    | Genera/actualiza `CHANGELOG.md` desde los commits (Conventional Commits)       |
 
-Opciones disponibles del CLI:
-
-| Opción             | Descripción                              | Valor por defecto          |
-| ------------------ | ---------------------------------------- | -------------------------- |
-| `--schema <ruta>`  | Ruta al archivo `schema.prisma`          | `./prisma/schema.prisma`   |
-| `--url <postgres>` | Cadena de conexión a PostgreSQL          | `process.env.DATABASE_URL` |
-| `--port <numero>`  | Puerto local del servidor                | `5556`                     |
-| `--no-open`        | Evita abrir el navegador automáticamente | `false`                    |
-
----
-
-## Scripts y Calidad de Código
-
-| Script              | Descripción                                                     |
-| ------------------- | --------------------------------------------------------------- |
-| `pnpm dev`          | Inicia backend y frontend en modo desarrollo con hot-reload     |
-| `pnpm build`        | Compila el servidor (`tsc`) y el frontend (`vite build`)        |
-| `pnpm start`        | Ejecuta el CLI compilado desde `dist/server/cli.js`             |
-| `pnpm typecheck`    | Verifica tipos en servidor y frontend sin emitir archivos       |
-| `pnpm lint`         | Ejecuta ESLint (incluye ordenamiento de imports)                |
-| `pnpm lint:fix`     | Corrige automáticamente problemas de ESLint y ordena imports    |
-| `pnpm format`       | Formatea el proyecto con Prettier                               |
-| `pnpm format:check` | Verifica que todos los archivos cumplan con el formato Prettier |
-
+> Para publicar una nueva versión en npm con validaciones, bump automático, `CHANGELOG.md` y tag en Git: `make publish` (o `make publish-minor` / `make publish-major`).
+>
 > El proyecto incluye configuración en `.vscode/` para formatear con **Prettier** y ordenar imports con **ESLint** (`simple-import-sort`) automáticamente al guardar.
 
 ---
