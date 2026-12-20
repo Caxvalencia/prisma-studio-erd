@@ -224,6 +224,38 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     });
   }, [selectedTables, direction, keysOnly, activeDiagramId]);
 
+  // Auto-guardar cambios en el diagrama activo para no perder ediciones al cambiar de diagrama
+  useEffect(() => {
+    if (!activeDiagramId || selectedTables.size === 0) return;
+
+    const nextTables = [...selectedTables];
+
+    setSavedDiagrams((prev) => {
+      const current = prev.find((d) => d.id === activeDiagramId);
+      if (!current) return prev;
+
+      const sameTables =
+        current.tables.length === nextTables.length &&
+        current.tables.every((t) => selectedTables.has(t));
+
+      if (sameTables && current.direction === direction && current.keysOnly === keysOnly) {
+        return prev;
+      }
+
+      return prev.map((d) =>
+        d.id === activeDiagramId
+          ? {
+              ...d,
+              tables: nextTables,
+              direction,
+              keysOnly,
+              updatedAt: new Date().toISOString(),
+            }
+          : d,
+      );
+    });
+  }, [activeDiagramId, selectedTables, direction, keysOnly]);
+
   // Persistir diagramas guardados ante cualquier cambio (crear, eliminar, deshacer, importar)
   useEffect(() => {
     persistSavedDiagrams(savedDiagrams);
@@ -369,8 +401,15 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     const name = newDiagramName.trim();
     if (!name || selectedTables.size === 0) return;
 
+    const normalizedName = name.toLowerCase();
+    const activeDiagram = savedDiagrams.find((d) => d.id === activeDiagramId);
+    const targetDiagram =
+      activeDiagram && activeDiagram.name.trim().toLowerCase() === normalizedName
+        ? activeDiagram
+        : savedDiagrams.find((d) => d.name.trim().toLowerCase() === normalizedName);
+
     const diagram: SavedDiagram = {
-      id: activeDiagramId ?? crypto.randomUUID(),
+      id: targetDiagram?.id ?? crypto.randomUUID(),
       name,
       tables: [...selectedTables],
       direction,
@@ -378,8 +417,8 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       updatedAt: new Date().toISOString(),
     };
 
-    const next = activeDiagramId
-      ? savedDiagrams.map((d) => (d.id === activeDiagramId ? diagram : d))
+    const next = targetDiagram
+      ? savedDiagrams.map((d) => (d.id === targetDiagram.id ? diagram : d))
       : [diagram, ...savedDiagrams];
 
     setSavedDiagrams(next);
