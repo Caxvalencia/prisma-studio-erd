@@ -41,7 +41,13 @@ export function App() {
           </button>
           <button
             className={`app-tab ${activeTab === 'erd' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('erd')}
+            onClick={() => {
+              if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+              }
+
+              setActiveTab('erd');
+            }}
           >
             <Network size={15} />
             <span>Diagramas ERD</span>

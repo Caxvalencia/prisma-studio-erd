@@ -742,7 +742,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   return (
     <div className="erd-layout">
       {/* Sidebar izquierdo */}
-      <aside className="erd-sidebar">
+      <aside className="erd-sidebar" onKeyDown={(e) => e.stopPropagation()}>
         <div className="erd-sidebar-section">
           <div className="erd-section-header">
             <span className="erd-section-title">Mis diagramas</span>
@@ -781,7 +781,11 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
               value={newDiagramName}
               onChange={(e) => setNewDiagramName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSaveDiagram();
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleSaveDiagram();
+                }
               }}
             />
             <button
@@ -814,8 +818,17 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
                           aria-label="Nuevo nombre del diagrama"
                           onChange={(e) => setEditingDiagramName(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleConfirmRename();
-                            if (e.key === 'Escape') handleCancelRename();
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleConfirmRename();
+                            }
+
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleCancelRename();
+                            }
                           }}
                         />
                         <div className="erd-diagram-actions">
