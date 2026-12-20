@@ -16,6 +16,10 @@
   </p>
 
   <p>
+    <b>Español</b> · <a href="./README.en.md">English</a>
+  </p>
+
+  <p>
     <a href="#inicio-rápido-sin-instalar">Inicio Rápido</a> ·
     <a href="#características">Características</a> ·
     <a href="#referencia-del-cli">CLI</a> ·
