@@ -2,6 +2,12 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.6](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.5...v0.1.6) - 2026-12-20
+
+### Novedades
+
+- dynamically route ERD edges to closest node handles ([5955e4b](https://github.com/Caxvalencia/prisma-studio-erd/commit/5955e4b))
+
 ## [v0.1.5](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.4...v0.1.5) - 2026-12-20
 
 ### Novedades
