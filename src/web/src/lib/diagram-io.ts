@@ -1,4 +1,4 @@
-import type { NodePosition, SavedDiagram } from '../../../shared/erd-types';
+import type { DiagramViewport, NodePosition, SavedDiagram } from '../../../shared/erd-types';
 
 export const DIAGRAMS_FILE_FORMAT = 'prisma-studio-erd/diagrams';
 export const DIAGRAMS_FILE_VERSION = 1;
@@ -87,6 +87,25 @@ function sanitizePositions(
   return hasEntries ? positions : undefined;
 }
 
+function sanitizeViewport(rawViewport: unknown): DiagramViewport | undefined {
+  if (!isRecord(rawViewport)) return undefined;
+  const { x, y, zoom } = rawViewport;
+
+  if (
+    typeof x !== 'number' ||
+    !Number.isFinite(x) ||
+    typeof y !== 'number' ||
+    !Number.isFinite(y) ||
+    typeof zoom !== 'number' ||
+    !Number.isFinite(zoom) ||
+    zoom <= 0
+  ) {
+    return undefined;
+  }
+
+  return { x, y, zoom };
+}
+
 export function parseDiagramsFile(
   text: string,
   validTableIds: Set<string>,
@@ -128,6 +147,7 @@ export function parseDiagramsFile(
     usedNames.add(finalName);
 
     const positions = sanitizePositions(raw.positions, new Set(tables));
+    const viewport = sanitizeViewport(raw.viewport);
 
     diagrams.push({
       id: crypto.randomUUID(),
@@ -136,6 +156,7 @@ export function parseDiagramsFile(
       direction: raw.direction === 'TB' ? 'TB' : 'LR',
       keysOnly: raw.keysOnly === true,
       ...(positions ? { positions } : {}),
+      ...(viewport ? { viewport } : {}),
       updatedAt: new Date().toISOString(),
     });
   }

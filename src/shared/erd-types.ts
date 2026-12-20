@@ -42,6 +42,12 @@ export interface NodePosition {
   y: number;
 }
 
+export interface DiagramViewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface SavedDiagram {
   id: string;
   name: string;
@@ -49,5 +55,6 @@ export interface SavedDiagram {
   direction: 'LR' | 'TB';
   keysOnly: boolean;
   positions?: Record<string, NodePosition>;
+  viewport?: DiagramViewport;
   updatedAt: string;
 }

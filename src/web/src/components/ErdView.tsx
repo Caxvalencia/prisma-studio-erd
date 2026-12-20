@@ -6,6 +6,7 @@ import {
   MarkerType,
   MiniMap,
   type NodeRemoveChange,
+  type OnMoveEnd,
   type OnNodesChange,
   ReactFlow,
   ReactFlowProvider,
@@ -33,7 +34,13 @@ import {
 } from 'lucide-react';
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ErdEdge, ErdGraph, NodePosition, SavedDiagram } from '../../../shared/erd-types';
+import type {
+  DiagramViewport,
+  ErdEdge,
+  ErdGraph,
+  NodePosition,
+  SavedDiagram,
+} from '../../../shared/erd-types';
 import { applyDagreLayout, NODE_WIDTH, type TableFlowNode } from '../lib/dagre-layout';
 import { parseDiagramsFile, serializeDiagrams } from '../lib/diagram-io';
 import { downloadTextFile, slugify } from '../lib/download';
@@ -60,6 +67,35 @@ interface ViewState {
   keysOnly: boolean;
   activeDiagramId: string | null;
   positions?: Record<string, NodePosition>;
+  viewport?: DiagramViewport;
+}
+
+function sanitizeViewport(raw: unknown): DiagramViewport | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const { x, y, zoom } = raw as { x?: unknown; y?: unknown; zoom?: unknown };
+
+  if (
+    typeof x === 'number' &&
+    Number.isFinite(x) &&
+    typeof y === 'number' &&
+    Number.isFinite(y) &&
+    typeof zoom === 'number' &&
+    Number.isFinite(zoom) &&
+    zoom > 0
+  ) {
+    return { x, y, zoom };
+  }
+
+  return undefined;
+}
+
+function areViewportsEqual(a?: DiagramViewport | null, b?: DiagramViewport | null): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+
+  return (
+    Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001
+  );
 }
 
 function sanitizeNodePositions(raw: unknown): Record<string, NodePosition> | undefined {
@@ -133,6 +169,7 @@ function loadViewState(): Partial<ViewState> | null {
       keysOnly: p.keysOnly === true,
       activeDiagramId: typeof p.activeDiagramId === 'string' ? p.activeDiagramId : null,
       positions: sanitizeNodePositions(p.positions),
+      viewport: sanitizeViewport(p.viewport),
     };
   } catch {
     return null;
@@ -216,7 +253,7 @@ function buildFlowEdges(subgraphEdges: ErdEdge[]): Edge[] {
 }
 
 function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
-  const { fitView, getNodes } = useReactFlow<TableFlowNode>();
+  const { fitView, getNodes, getViewport, setViewport } = useReactFlow<TableFlowNode>();
 
   const [initialView] = useState(() => loadViewState());
   const [selectedTables, setSelectedTables] = useState<Set<string>>(() => {
@@ -261,12 +298,92 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
     return initialView?.positions ? { ...initialView.positions } : {};
   });
+  const [savedViewport, setSavedViewport] = useState<DiagramViewport | undefined>(() => {
+    const activeDiagram = initialView?.activeDiagramId
+      ? savedDiagrams.find((d) => d.id === initialView.activeDiagramId)
+      : undefined;
+
+    return activeDiagram?.viewport ?? initialView?.viewport;
+  });
   const hasInitializedLayoutRef = useRef(false);
   const pendingFullLayoutRef = useRef(false);
   const pendingPositionsRef = useRef<Record<string, NodePosition> | null>(
     Object.keys(layoutPositions).length > 0 ? { ...layoutPositions } : null,
   );
+  const pendingViewportRef = useRef<DiagramViewport | null>(savedViewport ?? null);
+  const fitRafRef = useRef<number | null>(null);
   const prevDirectionRef = useRef(direction);
+
+  const scheduleFitView = useCallback(
+    (nodeIds: string[]) => {
+      if (fitRafRef.current !== null) {
+        cancelAnimationFrame(fitRafRef.current);
+      }
+
+      // Esperar dos frames para que React Flow mida los nodos nuevos antes de centrar
+      fitRafRef.current = requestAnimationFrame(() => {
+        fitRafRef.current = requestAnimationFrame(() => {
+          fitRafRef.current = null;
+
+          void fitView({
+            nodes: nodeIds.map((id) => ({ id })),
+            padding: 0.16,
+            duration: 250,
+            minZoom: 0.15,
+            maxZoom: 1.25,
+          });
+        });
+      });
+    },
+    [fitView],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (fitRafRef.current !== null) {
+        cancelAnimationFrame(fitRafRef.current);
+      }
+    };
+  }, []);
+
+  const commitViewport = useCallback(
+    (nextViewport: DiagramViewport) => {
+      const normalized: DiagramViewport = {
+        x: Math.round(nextViewport.x * 10) / 10,
+        y: Math.round(nextViewport.y * 10) / 10,
+        zoom: Math.round(nextViewport.zoom * 1000) / 1000,
+      };
+
+      setSavedViewport((prev) => (areViewportsEqual(prev, normalized) ? prev : normalized));
+
+      if (!activeDiagramId) return;
+
+      setSavedDiagrams((prev) => {
+        const current = prev.find((d) => d.id === activeDiagramId);
+        if (!current || areViewportsEqual(current.viewport, normalized)) return prev;
+
+        return prev.map((d) =>
+          d.id === activeDiagramId
+            ? {
+                ...d,
+                viewport: normalized,
+                updatedAt: new Date().toISOString(),
+              }
+            : d,
+        );
+      });
+    },
+    [activeDiagramId],
+  );
+
+  const handleMoveEnd: OnMoveEnd = useCallback(
+    (event, viewport) => {
+      // Solo guardar cuando el usuario hace zoom o arrastra el canvas (no en fitView programático)
+      if (!event) return;
+      commitViewport(viewport);
+    },
+    [commitViewport],
+  );
 
   const commitPositions = useCallback(
     (nextPositions: Record<string, NodePosition>) => {
@@ -326,8 +443,9 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       keysOnly,
       activeDiagramId,
       positions: Object.keys(layoutPositions).length > 0 ? layoutPositions : undefined,
+      viewport: savedViewport,
     });
-  }, [selectedTables, direction, keysOnly, activeDiagramId, layoutPositions]);
+  }, [selectedTables, direction, keysOnly, activeDiagramId, layoutPositions, savedViewport]);
 
   // Auto-guardar cambios en el diagrama activo para no perder ediciones al cambiar de diagrama
   useEffect(() => {
@@ -387,7 +505,12 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
   const subgraph = useMemo(() => filterSubgraph(graph, selectedTables), [graph, selectedTables]);
 
   const runLayout = useCallback(
-    (dir: 'LR' | 'TB', onlyKeys: boolean, savedPosMap?: Record<string, NodePosition> | null) => {
+    (
+      dir: 'LR' | 'TB',
+      onlyKeys: boolean,
+      savedPosMap?: Record<string, NodePosition> | null,
+      targetViewport?: DiagramViewport | null,
+    ) => {
       const flowNodes: TableFlowNode[] = subgraph.nodes.map((model) => ({
         id: model.id,
         type: 'table',
@@ -414,12 +537,16 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         const nextPositions = extractNodePositions(finalNodes);
         commitPositions(nextPositions);
 
-        requestAnimationFrame(() => {
-          fitView({ padding: 0.18, duration: 250 });
-        });
+        if (targetViewport) {
+          requestAnimationFrame(() => {
+            void setViewport(targetViewport, { duration: 200 });
+          });
+        } else {
+          scheduleFitView(finalNodes.map((n) => n.id));
+        }
       }
     },
-    [subgraph, setNodes, setEdges, fitView, commitPositions],
+    [subgraph, setNodes, setEdges, commitPositions, setViewport, scheduleFitView],
   );
 
   // Sincronizar nodos y aristas con la selección sin resetear posiciones ni zoom
@@ -428,10 +555,12 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       setNodes([]);
       setEdges([]);
       setLayoutPositions({});
+      setSavedViewport(undefined);
 
       hasInitializedLayoutRef.current = false;
       pendingFullLayoutRef.current = false;
       pendingPositionsRef.current = null;
+      pendingViewportRef.current = null;
       prevDirectionRef.current = direction;
 
       return;
@@ -442,9 +571,11 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
 
     if (!hasInitializedLayoutRef.current || pendingFullLayoutRef.current || directionChanged) {
       const savedPosMap = directionChanged ? null : pendingPositionsRef.current;
+      const targetViewport = directionChanged ? null : pendingViewportRef.current;
       pendingFullLayoutRef.current = false;
       pendingPositionsRef.current = null;
-      runLayout(direction, keysOnly, savedPosMap);
+      pendingViewportRef.current = null;
+      runLayout(direction, keysOnly, savedPosMap, targetViewport);
 
       return;
     }
@@ -530,6 +661,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         : savedDiagrams.find((d) => d.name.trim().toLowerCase() === normalizedName);
 
     const currentPositions = extractNodePositions(getNodes());
+    const currentViewport = sanitizeViewport(getViewport());
 
     const diagram: SavedDiagram = {
       id: targetDiagram?.id ?? crypto.randomUUID(),
@@ -538,6 +670,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       direction,
       keysOnly,
       ...(Object.keys(currentPositions).length > 0 ? { positions: currentPositions } : {}),
+      ...(currentViewport ? { viewport: currentViewport } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -548,6 +681,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     setSavedDiagrams(next);
     setActiveDiagramId(diagram.id);
     setLayoutPositions(currentPositions);
+    setSavedViewport(currentViewport);
     setNewDiagramName('');
   };
 
@@ -555,11 +689,13 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     const validIds = new Set(graph.nodes.map((n) => n.id));
     pendingFullLayoutRef.current = true;
     pendingPositionsRef.current = diagram.positions ? { ...diagram.positions } : null;
+    pendingViewportRef.current = diagram.viewport ? { ...diagram.viewport } : null;
 
     setSelectedTables(new Set(diagram.tables.filter((t) => validIds.has(t))));
     setDirection(diagram.direction);
     setKeysOnly(diagram.keysOnly);
     setActiveDiagramId(diagram.id);
+    setSavedViewport(diagram.viewport);
     setNewDiagramName(diagram.name);
   };
 
@@ -1024,6 +1160,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
             onNodeDragStop={handleNodeDragStop}
+            onMoveEnd={handleMoveEnd}
             nodeTypes={nodeTypes}
             fitView
             minZoom={0.15}
