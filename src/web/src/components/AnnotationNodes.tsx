@@ -175,6 +175,14 @@ export function GroupBoxNode({ data, selected }: NodeProps<GroupBoxFlowNode>) {
         isVisible={Boolean(selected)}
         minWidth={160}
         minHeight={120}
+        onResize={(_event, params) => {
+          onUpdate(annotation.id, {
+            x: Math.round(params.x),
+            y: Math.round(params.y),
+            width: Math.round(params.width),
+            height: Math.round(params.height),
+          });
+        }}
         onResizeEnd={(_event, params) => {
           onUpdate(annotation.id, {
             x: Math.round(params.x),
@@ -286,6 +294,14 @@ export function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
         isVisible={Boolean(selected)}
         minWidth={180}
         minHeight={100}
+        onResize={(_event, params) => {
+          onUpdate(annotation.id, {
+            x: Math.round(params.x),
+            y: Math.round(params.y),
+            width: Math.round(params.width),
+            height: Math.round(params.height),
+          });
+        }}
         onResizeEnd={(_event, params) => {
           onUpdate(annotation.id, {
             x: Math.round(params.x),
