@@ -667,7 +667,7 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     const validIds = new Set(graph.nodes.map((n) => n.id));
     setSelectedTables((prev) => {
       const next = new Set([...prev].filter((id) => validIds.has(id)));
-      return next;
+      return next.size === prev.size ? prev : next;
     });
   }, [graph]);
 
@@ -749,43 +749,43 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
       return;
     }
 
-    setNodes((prevNodes) => {
-      const existingById = new Map(prevNodes.map((n) => [n.id, n]));
-      let maxX = 0;
-      let minY = 0;
+    const prevNodes = getNodes().filter((n): n is TableFlowNode => n.type === 'table');
+    const existingById = new Map(prevNodes.map((n) => [n.id, n]));
+    let maxX = 0;
+    let minY = 0;
 
-      if (prevNodes.length > 0) {
-        maxX = Math.max(...prevNodes.map((n) => n.position.x));
-        minY = Math.min(...prevNodes.map((n) => n.position.y));
-      }
+    if (prevNodes.length > 0) {
+      maxX = Math.max(...prevNodes.map((n) => n.position.x));
+      minY = Math.min(...prevNodes.map((n) => n.position.y));
+    }
 
-      const newNodeStartX = prevNodes.length > 0 ? maxX + NODE_WIDTH + 80 : 0;
-      let newNodeIndex = 0;
+    const newNodeStartX = prevNodes.length > 0 ? maxX + NODE_WIDTH + 80 : 0;
+    let newNodeIndex = 0;
 
-      return subgraph.nodes.map((model) => {
-        const existing = existingById.get(model.id);
+    const nextNodes: TableFlowNode[] = subgraph.nodes.map((model) => {
+      const existing = existingById.get(model.id);
 
-        if (existing) {
-          return {
-            ...existing,
-            data: { model, keysOnly },
-          };
-        }
-
-        const position = { x: newNodeStartX, y: minY + newNodeIndex * 220 };
-        newNodeIndex++;
-
+      if (existing) {
         return {
-          id: model.id,
-          type: 'table',
-          position,
+          ...existing,
           data: { model, keysOnly },
         };
-      });
+      }
+
+      const position = { x: newNodeStartX, y: minY + newNodeIndex * 220 };
+      newNodeIndex++;
+
+      return {
+        id: model.id,
+        type: 'table',
+        position,
+        data: { model, keysOnly },
+      };
     });
 
-    setEdges(buildFlowEdges(subgraph.edges));
-  }, [subgraph, direction, keysOnly, runLayout, setNodes, setEdges]);
+    setNodes(nextNodes);
+    setEdges(routeEdgesSmartly(nextNodes, buildFlowEdges(subgraph.edges)));
+  }, [subgraph, direction, keysOnly, runLayout, setNodes, setEdges, getNodes]);
 
   const filteredModels = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
