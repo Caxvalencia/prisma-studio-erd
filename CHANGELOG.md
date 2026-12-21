@@ -2,6 +2,15 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.10](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.9...v0.1.10) - 2026-12-21
+
+### Novedades
+
+- rich text notes, live resize, scroll fix, drag handle and responsive toolbar ([aa4f8e8](https://github.com/Caxvalencia/prisma-studio-erd/commit/aa4f8e8))
+- rich text notes, live resize, scroll fix, drag handle and unified controls ([5e6aff5](https://github.com/Caxvalencia/prisma-studio-erd/commit/5e6aff5))
+- add rich text notes, live resize, scroll fix and drag handle ([e18007e](https://github.com/Caxvalencia/prisma-studio-erd/commit/e18007e))
+- add rich text notes, larger controls, drag handle and scroll fix ([e4cbbfd](https://github.com/Caxvalencia/prisma-studio-erd/commit/e4cbbfd))
+
 ## [v0.1.9](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.8...v0.1.9) - 2026-12-21
 
 _Sin cambios registrados._
