@@ -369,6 +369,22 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
     [fitView],
   );
 
+  const scheduleViewportRestore = useCallback(
+    (viewport: DiagramViewport) => {
+      if (fitRafRef.current !== null) {
+        cancelAnimationFrame(fitRafRef.current);
+      }
+
+      fitRafRef.current = requestAnimationFrame(() => {
+        fitRafRef.current = requestAnimationFrame(() => {
+          fitRafRef.current = null;
+          void setViewport(viewport, { duration: 0 });
+        });
+      });
+    },
+    [setViewport],
+  );
+
   useEffect(() => {
     return () => {
       if (fitRafRef.current !== null) {
@@ -707,15 +723,13 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
         commitPositions(nextPositions);
 
         if (targetViewport) {
-          requestAnimationFrame(() => {
-            void setViewport(targetViewport, { duration: 200 });
-          });
+          scheduleViewportRestore(targetViewport);
         } else {
           scheduleFitView(finalNodes.map((n) => n.id));
         }
       }
     },
-    [subgraph, setNodes, setEdges, commitPositions, setViewport, scheduleFitView],
+    [subgraph, setNodes, setEdges, commitPositions, scheduleViewportRestore, scheduleFitView],
   );
 
   // Sincronizar nodos y aristas con la selección sin resetear posiciones ni zoom
@@ -1388,7 +1402,6 @@ function ErdCanvas({ graph, onReloadSchema, isReloading }: ErdCanvasProps) {
             onNodeDragStop={handleNodeDragStop}
             onMoveEnd={handleMoveEnd}
             nodeTypes={nodeTypes}
-            fitView
             minZoom={0.15}
             maxZoom={2}
           >
