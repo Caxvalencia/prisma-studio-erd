@@ -318,26 +318,28 @@ export function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
 
       {selected && (
         <div className="erd-note-header">
-          <div className="erd-color-dots nodrag nopan">
-            {ANNOTATION_COLORS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`erd-color-dot ${(annotation.color ?? 'amber') === c.id ? 'is-active' : ''}`}
-                style={{ backgroundColor: c.border }}
-                title={c.label}
-                onClick={() => onUpdate(annotation.id, { color: c.id })}
-              />
-            ))}
+          <div className="erd-annotation-controls nodrag nopan">
+            <div className="erd-color-dots">
+              {ANNOTATION_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`erd-color-dot ${(annotation.color ?? 'amber') === c.id ? 'is-active' : ''}`}
+                  style={{ backgroundColor: c.border }}
+                  title={c.label}
+                  onClick={() => onUpdate(annotation.id, { color: c.id })}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="erd-annotation-delete"
+              title="Eliminar nota"
+              onClick={() => onDelete(annotation.id)}
+            >
+              <Trash2 size={15} />
+            </button>
           </div>
-          <button
-            type="button"
-            className="erd-annotation-delete nodrag nopan"
-            title="Eliminar nota"
-            onClick={() => onDelete(annotation.id)}
-          >
-            <Trash2 size={15} />
-          </button>
         </div>
       )}
 
