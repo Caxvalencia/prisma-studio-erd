@@ -2,6 +2,13 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.8](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.7...v0.1.8) - 2026-12-21
+
+### Correcciones
+
+- preserve saved zoom and viewport on reload ([fbf2b02](https://github.com/Caxvalencia/prisma-studio-erd/commit/fbf2b02))
+- keep smart edge routing on reload and incremental updates ([547ffc8](https://github.com/Caxvalencia/prisma-studio-erd/commit/547ffc8))
+
 ## [v0.1.7](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.6...v0.1.7) - 2026-12-20
 
 _Sin cambios registrados._
