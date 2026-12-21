@@ -318,6 +318,68 @@ export function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
 
       {selected && (
         <div className="erd-note-header">
+          <div
+            className="erd-note-toolbar nodrag nopan"
+            role="toolbar"
+            aria-label="Formato de texto"
+          >
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Negrita (Ctrl/Cmd + B)"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('bold')}
+            >
+              <Bold size={14} />
+            </button>
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Cursiva (Ctrl/Cmd + I)"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('italic')}
+            >
+              <Italic size={14} />
+            </button>
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Subrayado (Ctrl/Cmd + U)"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('underline')}
+            >
+              <Underline size={14} />
+            </button>
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Tachado"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('strikeThrough')}
+            >
+              <Strikethrough size={14} />
+            </button>
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Código en línea"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('code')}
+            >
+              <Code size={14} />
+            </button>
+
+            <button
+              type="button"
+              className="erd-format-btn"
+              title="Lista con viñetas"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyFormat('insertUnorderedList')}
+            >
+              <List size={14} />
+            </button>
+          </div>
+
           <div className="erd-annotation-controls nodrag nopan">
             <div className="erd-color-dots">
               {ANNOTATION_COLORS.map((c) => (
@@ -331,6 +393,7 @@ export function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
                 />
               ))}
             </div>
+
             <button
               type="button"
               className="erd-annotation-delete"
@@ -340,65 +403,6 @@ export function NoteNode({ data, selected }: NodeProps<NoteFlowNode>) {
               <Trash2 size={15} />
             </button>
           </div>
-        </div>
-      )}
-
-      {selected && (
-        <div className="erd-note-toolbar nodrag nopan" role="toolbar" aria-label="Formato de texto">
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Negrita (Ctrl/Cmd + B)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('bold')}
-          >
-            <Bold size={14} />
-          </button>
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Cursiva (Ctrl/Cmd + I)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('italic')}
-          >
-            <Italic size={14} />
-          </button>
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Subrayado (Ctrl/Cmd + U)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('underline')}
-          >
-            <Underline size={14} />
-          </button>
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Tachado"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('strikeThrough')}
-          >
-            <Strikethrough size={14} />
-          </button>
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Código en línea"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('code')}
-          >
-            <Code size={14} />
-          </button>
-          <button
-            type="button"
-            className="erd-format-btn"
-            title="Lista con viñetas"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyFormat('insertUnorderedList')}
-          >
-            <List size={14} />
-          </button>
         </div>
       )}
 

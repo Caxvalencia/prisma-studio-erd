@@ -826,8 +826,9 @@ body,
 .erd-note-header {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
   cursor: grab;
 }
 
