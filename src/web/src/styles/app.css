@@ -735,12 +735,43 @@ body,
 }
 
 /* Anotaciones: rectángulos de grupo y notas */
+.erd-annotation-drag-handle {
+  width: 100%;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  flex-shrink: 0;
+  margin-top: -4px;
+}
+
+.erd-annotation-drag-handle:active {
+  cursor: grabbing;
+}
+
+.erd-annotation-drag-pill {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.2);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.erd-group-node:hover .erd-annotation-drag-pill,
+.erd-note-node:hover .erd-annotation-drag-pill,
+.erd-group-node.is-selected .erd-annotation-drag-pill,
+.erd-note-node.is-selected .erd-annotation-drag-pill {
+  opacity: 1;
+}
+
 .erd-group-node {
   width: 100%;
   height: 100%;
   border: 2px dashed #3b82f6;
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 6px 10px 10px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -780,7 +811,7 @@ body,
   height: 100%;
   border: 1.5px solid #f59e0b;
   border-radius: 8px;
-  padding: 8px;
+  padding: 6px 10px 10px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -796,45 +827,109 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+  cursor: grab;
 }
 
-.erd-note-textarea {
+.erd-note-header:active {
+  cursor: grabbing;
+}
+
+.erd-note-toolbar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.erd-format-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.erd-format-btn:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+
+.erd-note-editor {
   flex: 1;
   width: 100%;
-  resize: none;
+  overflow-y: auto;
+  padding-right: 4px;
+  box-sizing: border-box;
   border: none;
   background: transparent;
   color: #1e293b;
   font-family: inherit;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
   outline: none;
+  cursor: text;
+  word-break: break-word;
+}
+
+.erd-note-editor:empty::before {
+  content: attr(data-placeholder);
+  color: rgba(30, 41, 59, 0.45);
+  pointer-events: none;
+}
+
+.erd-note-editor code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  background: rgba(15, 23, 42, 0.09);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.erd-note-editor ul,
+.erd-note-editor ol {
+  margin: 4px 0;
+  padding-left: 18px;
 }
 
 .erd-annotation-controls {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 2px 6px;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 4px 8px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(15, 23, 42, 0.1);
 }
 
 .erd-color-dots {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .erd-color-dot {
-  width: 11px;
-  height: 11px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
-  border: 1.5px solid transparent;
+  border: 2px solid transparent;
   padding: 0;
   cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.erd-color-dot:hover {
+  transform: scale(1.1);
 }
 
 .erd-color-dot.is-active {
@@ -845,11 +940,13 @@ body,
 .erd-annotation-delete {
   border: none;
   background: none;
-  color: #64748b;
+  color: #475569;
   cursor: pointer;
   display: inline-flex;
-  padding: 2px;
-  border-radius: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border-radius: 5px;
 }
 
 .erd-annotation-delete:hover {
