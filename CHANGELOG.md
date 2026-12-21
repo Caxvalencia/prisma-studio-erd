@@ -2,6 +2,10 @@
 
 Todos los cambios notables de **prisma-studio-erd** se documentan en este archivo.
 
+## [v0.1.9](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.8...v0.1.9) - 2026-12-21
+
+_Sin cambios registrados._
+
 ## [v0.1.8](https://github.com/Caxvalencia/prisma-studio-erd/compare/v0.1.7...v0.1.8) - 2026-12-21
 
 ### Correcciones
